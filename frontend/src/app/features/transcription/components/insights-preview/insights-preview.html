@@ -1,0 +1,32 @@
+<section class="insights-panel">
+  <header>
+    <div>
+      <h2>Extracted Insights</h2>
+      <small>Action points e task individuati nella trascrizione.</small>
+    </div>
+  </header>
+
+  @if (isLoading()) {
+    <p class="state loading">Aggiornamento degli insights</p>
+  }
+  @if (error()) {
+    <p class="state error">{{ error() }}</p>
+  }
+
+  <section class="group action-points">
+    <h3>Action Points</h3>
+    @for (actionPoint of actionPoints; track actionPoint.id) {
+      <div>
+        <p>{{ actionPoint.text }}</p>
+      </div>
+    }
+  </section>
+  <section class="group task">
+    <h3>Tasks</h3>
+    @for (task of tasks; track task.id) {
+      <div>
+        <p>{{ task.text }}</p>
+      </div>
+    }
+  </section>
+</section>

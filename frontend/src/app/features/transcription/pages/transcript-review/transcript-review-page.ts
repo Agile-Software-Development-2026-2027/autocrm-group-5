@@ -4,6 +4,7 @@ import { TranscriptEditor } from '../../components/transcript-editor/transcript-
 import { TranscriptReviewActions } from '../../components/transcript-review-actions/transcript-review-actions';
 import { TranscriptionSession } from '../../data-access/transcription-session';
 import { TranscriptSource } from '../../models/transcript-source';
+import { InsightsPreview } from '../../components/insights-preview/insights-preview';
 
 interface ReviewDraft {
   readonly id: string;
@@ -14,7 +15,7 @@ interface ReviewDraft {
 @Component({
   selector: 'app-transcript-review-page',
   standalone: true,
-  imports: [TranscriptEditor, TranscriptReviewActions, RouterLink],
+  imports: [TranscriptEditor, TranscriptReviewActions, RouterLink, InsightsPreview],
   templateUrl: './transcript-review-page.html',
   styleUrl: './transcript-review-page.css',
 })
