@@ -1,0 +1,13 @@
+<div
+  class="loading-indicator"
+  [attr.role]="role()"
+  [class.loading-panel]="addPanel()"
+  [style.--loading-accent-color]="color()"
+  [style.--loading-background-color]="backgroundColor()"
+>
+  <span class="loading-spinner"></span>
+
+  <span class="loading-message">
+    {{ text() }}
+  </span>
+</div>
