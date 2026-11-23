@@ -3,18 +3,28 @@
 }
 .review-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   align-items: start;
   gap: 1.5rem;
 }
+
+.editor-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.sticky-column {
+  flex-direction: column;
+  position: sticky;
+  top: 1.5rem;
+}
+
 .editor-column,
 .sticky-column {
   min-width: 0;
 }
-.sticky-column {
-  position: sticky;
-  top: 1.5rem;
-}
+
 .draft-note {
   margin-top: 0.85rem;
   padding-left: 0.25rem;

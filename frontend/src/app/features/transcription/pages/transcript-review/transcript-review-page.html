@@ -24,20 +24,20 @@
       @if (isDirty()) {
         <p class="draft-note" role="status">Le modifiche sono conservate in questa pagina.</p>
       }
+
+      @if (actionsEnabled() && transcriptId() !== null && draftText() !== null) {
+        <aside aria-label="Approvazione e destinazione della nota">
+          <app-transcript-review-actions
+            [jobId]="transcriptId()!"
+            [text]="draftText()!"
+            (discarded)="onDiscarded($event)"
+          />
+        </aside>
+      }
     </section>
-    
+
     <section class="sticky-column" aria-label="Insights preview">
       <app-insights-preview></app-insights-preview>
     </section>
-
-    @if (actionsEnabled() && transcriptId() !== null && draftText() !== null) {
-      <aside aria-label="Approvazione e destinazione della nota">
-        <app-transcript-review-actions
-          [jobId]="transcriptId()!"
-          [text]="draftText()!"
-          (discarded)="onDiscarded($event)"
-        />
-      </aside>
-    }
   </div>
 }

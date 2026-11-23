@@ -1,7 +1,10 @@
 <section class="insights-panel">
   <header>
     <div>
-      <h2>Extracted Insights</h2>
+      <h2 class="inline-icon-label">
+        <svg lucideSparkles aria-hidden="true"></svg>
+        Extracted Insights
+      </h2>
       <small>Action points e task individuati nella trascrizione.</small>
     </div>
   </header>
@@ -14,19 +17,36 @@
   }
 
   <section class="group action-points">
-    <h3>Action Points</h3>
-    @for (actionPoint of actionPoints; track actionPoint.id) {
-      <div>
-        <p>{{ actionPoint.text }}</p>
-      </div>
-    }
+    <h3 class="inline-icon-label">
+      <svg lucideCircleCheck aria-hidden="true"></svg>
+      Action Points
+    </h3>
+
+    <div class="insights-list-scrollable">
+      @for (actionPoint of actionPoints; track actionPoint.id) {
+        <div class="inline-icon-label">
+          <svg lucideDot aria-hidden="true"></svg>
+          <small>{{ actionPoint.text }}</small>
+        </div>
+      } @empty {
+        <small>Nessun action point individuato</small>
+      }
+    </div>
   </section>
   <section class="group task">
-    <h3>Tasks</h3>
-    @for (task of tasks; track task.id) {
-      <div>
-        <p>{{ task.text }}</p>
-      </div>
-    }
+    <h3 class="inline-icon-label">
+      <svg lucideListTodo aria-hidden="true"></svg>
+      Tasks
+    </h3>
+    <div class="insights-list-scrollable">
+      @for (task of tasks; track task.id) {
+        <div class="inline-icon-label">
+          <svg lucideDot aria-hidden="true"></svg>
+          <small>{{ task.text }}</small>
+        </div>
+      } @empty {
+        <small>Nessun task individuato</small>
+      }
+    </div>
   </section>
 </section>
