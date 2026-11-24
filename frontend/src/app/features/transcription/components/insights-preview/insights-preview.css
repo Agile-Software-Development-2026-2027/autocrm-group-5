@@ -40,20 +40,16 @@
 }
 
 .state {
-  padding: 10px;
-  border-radius: 8px;
-  margin-bottom: 12px;
-  font-size: 12px;
-}
-
-.loading {
-  background: color-mix(in srgb, var(--color-muted) 20%, white);
-  color: var(--color-muted);
+  margin-top: 8px;
+  margin-bottom: 8px;
 }
 
 .error {
+  padding: 10px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--color-danger) 20%, white);
   color: var(--color-danger);
+  overflow-wrap: break-word;
 }
 
 .inline-icon-label {

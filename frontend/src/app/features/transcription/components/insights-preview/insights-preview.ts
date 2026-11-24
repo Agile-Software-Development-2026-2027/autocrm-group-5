@@ -1,10 +1,11 @@
 import { Component, input, InputSignal } from '@angular/core';
-import { LucideCircleCheck, LucideListTodo, LucideDot, LucideSparkles } from '@lucide/angular';
+import { LucideCircleCheck, LucideListTodo, LucideDot, LucideSparkles, LucideOctagonX } from '@lucide/angular';
 
 import { Insight } from '../../models/insight';
+import { Spinner } from '../../../../shared/spinner/spinner';
 
 @Component({
-  imports: [LucideCircleCheck, LucideListTodo, LucideDot, LucideSparkles],
+  imports: [LucideCircleCheck, LucideListTodo, LucideDot, LucideSparkles, LucideOctagonX, Spinner],
   selector: 'app-insights-preview',
   styleUrl: './insights-preview.css',
   templateUrl: './insights-preview.html',

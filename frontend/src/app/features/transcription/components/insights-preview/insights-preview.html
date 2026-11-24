@@ -10,10 +10,23 @@
   </header>
 
   @if (isLoading()) {
-    <p class="state loading">Aggiornamento degli insights</p>
+    <div class="state">
+      <app-spinner
+        [addPanel]="true"
+        [fontSize]="'13px'"
+        [text]="'Aggiornamento degli insights...'"
+      />
+    </div>
   }
   @if (error()) {
-    <p class="state error">{{ error() }}</p>
+    <div class="state error" role="alert">
+      <div class="inline-icon-label">
+        <svg lucideOctagonX aria-hidden="true"></svg>
+        <strong>Error</strong>
+      </div>
+
+      <small class="error-message">{{ error() }}</small>
+    </div>
   }
 
   <section class="group action-points">
