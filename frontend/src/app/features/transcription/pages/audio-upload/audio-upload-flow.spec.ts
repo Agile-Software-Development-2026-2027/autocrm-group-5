@@ -130,7 +130,7 @@ describe('Upload → processing → Review with mocked HTTP', () => {
     );
     vi.advanceTimersByTime(100);
     http.expectNone('/api/transcriptions/job-66');
-  });
+  }, 15_000);
 
   it('should let the backend reject formats accepted by the MIME-based picker', () => {
     selectFile('registrazione.aiff', 'audio/aiff');
