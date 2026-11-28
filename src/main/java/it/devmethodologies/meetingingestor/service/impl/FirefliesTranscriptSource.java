@@ -25,6 +25,7 @@ public class FirefliesTranscriptSource implements TranscriptSource {
                 id
                 title
                 date
+                participants
                 sentences {
                   speaker_name
                   text
@@ -94,4 +95,7 @@ public class FirefliesTranscriptSource implements TranscriptSource {
     private record Data(Transcript transcript) {}
 
     private record GraphQlError(String message) {}
+
+
+    
 }

@@ -10,6 +10,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -22,17 +23,19 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class RemoteTranscriptionEngineService implements TranscriptionEngine {
     private final RestClient restClient;
+    private final String baseUrl;
 
     @Autowired
     public RemoteTranscriptionEngineService(
             @Value("${transcription.service.url}") String baseUrl,
             @Value("${transcription.service.apiKey}") String apiKey) {
-
-        this(buildRestClient(baseUrl, apiKey));
+        this.baseUrl = baseUrl;
+        this.restClient = buildRestClient(baseUrl, apiKey);
     }
 
     // used by tests to inject a mocked RestClient
     public RemoteTranscriptionEngineService(RestClient restClient) {
+        this.baseUrl = "(injected RestClient)";
         this.restClient = restClient;
     }
 
@@ -70,9 +73,22 @@ public class RemoteTranscriptionEngineService implements TranscriptionEngine {
                     .retrieve()
                     .body(TranscriptionResponse.class);
         } catch (RestClientResponseException e) {
-            log.error("Transcription service returned {} for file={}",
-                    e.getStatusCode(), audioFile.getFileName());
+            String diagnosis = switch (e.getStatusCode().value()) {
+                case 401, 403 -> "Check that the backend and Python service use the same API key.";
+                case 404 -> "Check the transcription service URL and endpoint path.";
+                case 413 -> "The Python service rejected the audio file as too large.";
+                case 500, 503 -> "Check the Python service logs for a transcription or model error.";
+                default -> "Check the Python service logs for details.";
+            };
+            log.error("TRANSCRIPTION SERVICE HTTP ERROR: status={}, file={}. {}",
+                    e.getStatusCode().value(), audioFile.getFileName(), diagnosis);
             log.debug("Error response body: {}", e.getResponseBodyAsString());
+            throw e;
+        } catch (ResourceAccessException e) {
+            log.error(
+                    "TRANSCRIPTION SERVICE CONNECTION ERROR: could not reach {}/api/v1/transcriptions for file={}. "
+                            + "Check that the Python service is running and transcription.service.url is correct.",
+                    baseUrl, audioFile.getFileName(), e);
             throw e;
         } catch (RuntimeException e) {
             log.error("Transcription request failed for file={}",
@@ -81,7 +97,7 @@ public class RemoteTranscriptionEngineService implements TranscriptionEngine {
         }
 
         if (response == null || response.text() == null) {
-            log.error("Invalid response from transcription service for file={}",
+            log.error("TRANSCRIPTION SERVICE RESPONSE ERROR: response is empty or has no 'text' field, file={}",
                     audioFile.getFileName());
             throw new IllegalStateException("Invalid response from transcription service");
         }

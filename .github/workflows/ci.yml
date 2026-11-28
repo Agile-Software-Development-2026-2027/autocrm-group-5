@@ -46,6 +46,8 @@ jobs:
         # Spring maps these env vars to hubspot.api.token, fireflies.api.key, fireflies.webhook.signing.secret
         env:
           HUBSPOT_API_TOKEN: ${{ secrets.HUBSPOT_API_TOKEN }}
+          FIREFLIES_API_KEY: ci-test-fireflies-key
+          FIREFLIES_WEBHOOK_SIGNING_SECRET: ci-test-webhook-secret
           TRANSCRIPTION_SERVICE_URL: ${{ secrets.TRANSCRIPTION_SERVICE_URL }}
 
       # for python test
