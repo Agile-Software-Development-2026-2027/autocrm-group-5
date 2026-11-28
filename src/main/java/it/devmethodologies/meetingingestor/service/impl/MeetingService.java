@@ -1,10 +1,11 @@
 package it.devmethodologies.meetingingestor.service.impl;
 
-import it.devmethodologies.meetingingestor.model.Transcript;
-import it.devmethodologies.meetingingestor.service.TranscriptSource;
-import it.devmethodologies.meetingingestor.model.TranscriptionJob;
-import it.devmethodologies.meetingingestor.repository.JobRepository;
-import lombok.extern.slf4j.Slf4j;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
@@ -15,11 +16,11 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
+import it.devmethodologies.meetingingestor.model.Transcript;
+import it.devmethodologies.meetingingestor.model.TranscriptionJob;
+import it.devmethodologies.meetingingestor.repository.JobRepository;
+import it.devmethodologies.meetingingestor.service.TranscriptSource;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
@@ -59,12 +60,12 @@ public class MeetingService {
         //Store Transcript to H2
         storeTranscript(transcript, formattedText);
 
-        String uploadedFileId = uploadTranscriptFile(transcript.id(), formattedText);
-        log.info("File caricato su HubSpot con ID: {}", uploadedFileId);
-
-
-        createHubSpotCall(transcript, formattedText, uploadedFileId);
+       // String uploadedFileId = uploadTranscriptFile(transcript.id(), formattedText);
+        //log.info("File caricato su HubSpot con ID: {}", uploadedFileId)
+        //createHubSpotCall(transcript, formattedText, uploadedFileId);
     }
+
+    
     private void storeTranscript(Transcript transcript, String formattedText) {
         try {
             if (jobRepository.findById(transcript.id()).isPresent()) {
