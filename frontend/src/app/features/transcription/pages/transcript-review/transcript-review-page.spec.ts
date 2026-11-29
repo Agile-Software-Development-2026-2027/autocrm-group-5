@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranscriptSource } from '../../models/transcript-source';
 import { TranscriptReviewPage } from './transcript-review-page';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { API_BASE_URL } from '../../../../core/config/api-base-url';
 
 describe('TranscriptReviewPage', () => {
   let fixture: ComponentFixture<TranscriptReviewPage>;
@@ -9,6 +12,11 @@ describe('TranscriptReviewPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TranscriptReviewPage],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TranscriptReviewPage);
