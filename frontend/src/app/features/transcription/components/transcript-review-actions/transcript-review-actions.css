@@ -33,7 +33,11 @@ label span {
   color: var(--color-muted);
   font-size: 0.73rem;
 }
-input {
+.deal-list-message {
+  margin-block: 0 1rem;
+}
+input,
+select {
   display: block;
   width: 100%;
   min-height: 46px;
@@ -81,7 +85,8 @@ button:not(:disabled):hover {
   background: var(--color-bg);
 }
 button:disabled,
-input:disabled {
+input:disabled,
+select:disabled {
   opacity: 0.58;
   cursor: not-allowed;
 }

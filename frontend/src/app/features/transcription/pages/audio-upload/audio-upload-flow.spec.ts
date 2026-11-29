@@ -110,6 +110,7 @@ describe('Upload → processing → Review with mocked HTTP', () => {
       transcript: 'Trascrizione restituita dal backend.',
     });
     await harness.fixture.whenStable();
+    http.expectOne({ method: 'GET', url: '/api/hubspot/deals' }).flush([]);
     harness.detectChanges();
 
     expect(TestBed.inject(Router).url).toBe('/transcript-review');
@@ -219,6 +220,7 @@ describe('Upload → processing → Review with mocked HTTP', () => {
       .expectOne('/api/transcriptions/retry-job')
       .flush({ jobId: 'retry-job', status: 'done', transcript: 'Nuovo risultato.' });
     await harness.fixture.whenStable();
+    http.expectOne({ method: 'GET', url: '/api/hubspot/deals' }).flush([]);
     harness.detectChanges();
     expect(TestBed.inject(Router).url).toBe('/transcript-review');
     expect(harness.routeNativeElement!.querySelector('textarea')?.value).toBe('Nuovo risultato.');

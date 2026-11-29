@@ -1,3 +1,9 @@
+export interface HubSpotDeal {
+  readonly dealId: string;
+  readonly dealName: string | null;
+  readonly dealStage: string | null;
+}
+
 export interface TranscriptApprovalRequest {
   readonly dealCode: string;
   readonly text: string;

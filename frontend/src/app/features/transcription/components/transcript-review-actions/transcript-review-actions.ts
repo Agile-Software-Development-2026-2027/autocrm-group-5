@@ -1,11 +1,13 @@
 import {
   Component,
   DestroyRef,
+  OnInit,
   computed,
   inject,
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -13,6 +15,12 @@ import {
   transcriptApprovalErrorMessage,
 } from '../../data-access/transcript-approval-api';
 import { TranscriptionSession } from '../../data-access/transcription-session';
+import { HubSpotDeal } from '../../models/transcript-approval';
+
+type DealDestination = { readonly source: 'manual' | 'dropdown'; readonly code: string };
+type DealListState =
+  | { readonly status: 'loading' | 'error' }
+  | { readonly status: 'loaded'; readonly deals: readonly HubSpotDeal[] };
 
 @Component({
   selector: 'app-transcript-review-actions',
@@ -20,7 +28,7 @@ import { TranscriptionSession } from '../../data-access/transcription-session';
   templateUrl: './transcript-review-actions.html',
   styleUrl: './transcript-review-actions.css',
 })
-export class TranscriptReviewActions {
+export class TranscriptReviewActions implements OnInit {
   readonly jobId = input.required<string>();
   readonly text = input.required<string>();
   readonly discarded = output<string>();
@@ -29,10 +37,16 @@ export class TranscriptReviewActions {
   private readonly session = inject(TranscriptionSession);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly dealCode = linkedSignal<string, string>({
+  private readonly destination = linkedSignal<string, DealDestination>({
     source: this.jobId,
-    computation: () => '',
+    computation: () => ({ source: 'manual', code: '' }),
   });
+  protected readonly dealCode = computed(() => this.destination().code);
+  protected readonly selectedDealId = computed(() => {
+    const destination = this.destination();
+    return destination.source === 'dropdown' ? destination.code : '';
+  });
+  protected readonly dealList = signal<DealListState>({ status: 'loading' });
   protected readonly attempted = linkedSignal<string, boolean>({
     source: this.jobId,
     computation: () => false,
@@ -65,8 +79,23 @@ export class TranscriptReviewActions {
       : null,
   );
 
+  ngOnInit(): void {
+    this.api
+      .listDeals()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (deals) => this.dealList.set({ status: 'loaded', deals }),
+        error: () => this.dealList.set({ status: 'error' }),
+      });
+  }
+
+  protected onDealSelected(dealId: string): void {
+    this.destination.set({ source: 'dropdown', code: dealId });
+    this.requestError.set(null);
+  }
+
   protected onDealCodeInput(value: string): void {
-    this.dealCode.set(value);
+    this.destination.set({ source: 'manual', code: value });
     this.requestError.set(null);
   }
 

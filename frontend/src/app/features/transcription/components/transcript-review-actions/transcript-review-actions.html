@@ -2,10 +2,36 @@
   <p class="eyebrow">La prossima azione</p>
   <h2>Invia al Deal</h2>
   <p class="form-intro">Associa il testo rivisto alla giusta opportunità commerciale.</p>
+  @let list = dealList();
+  <label for="review-deal-select">Deal HubSpot</label>
+  <select
+    #dealSelect
+    id="review-deal-select"
+    [value]="selectedDealId()"
+    [disabled]="busy() || !eligible() || list.status !== 'loaded' || list.deals.length === 0"
+    aria-describedby="deal-list-status"
+    (change)="onDealSelected(dealSelect.value)"
+  >
+    <option value="" disabled>Seleziona un deal</option>
+    @if (list.status === 'loaded') {
+      @for (deal of list.deals; track deal.dealId) {
+        <option [value]="deal.dealId">
+          {{ deal.dealName?.trim() ? deal.dealName + ' (' + deal.dealId + ')' : deal.dealId }}
+        </option>
+      }
+    }
+  </select>
+  <div id="deal-list-status" role="status">
+    @if (list.status === 'loading') {
+      <p class="hint deal-list-message">Caricamento dei deal…</p>
+    } @else if (list.status === 'error') {
+      <p class="hint deal-list-message">Impossibile caricare i deal. Puoi inserirne uno a mano.</p>
+    } @else if (list.status === 'loaded' && list.deals.length === 0) {
+      <p class="hint deal-list-message">Nessun deal disponibile. Puoi inserirne uno a mano.</p>
+    }
+  </div>
   <label for="review-deal-code">Deal Code</label>
-  <p id="deal-code-help" class="hint">
-    Inserisci il codice del Deal a cui associare la trascrizione.
-  </p>
+  <p id="deal-code-help" class="hint">Puoi inserire anche il nome o l’ID del deal a mano.</p>
   <input
     #dealInput
     id="review-deal-code"

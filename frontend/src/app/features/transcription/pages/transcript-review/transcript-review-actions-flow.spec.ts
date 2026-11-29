@@ -13,6 +13,11 @@ import { TranscriptReviewPage } from './transcript-review-page';
 
 describe('SCRUM-77 Review actions — mocked HTTP only', () => {
   const endpoint = '/api/hubspot/sync';
+  const dealsEndpoint = '/api/hubspot/deals';
+  const deals = [
+    { dealId: '101', dealName: 'Acme', dealStage: 'qualifiedtobuy' },
+    { dealId: '202', dealName: null, dealStage: null },
+  ];
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let session: TranscriptionSession;
@@ -30,6 +35,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     session = TestBed.inject(TranscriptionSession);
     session.setTranscript({ id: 'job-77', text: 'Testo originale ricevuto dal backend.' });
     harness = await RouterTestingHarness.create('/transcript-review');
+    flushDeals();
   });
 
   afterEach(() => {
@@ -49,6 +55,24 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     return element().querySelector('#review-deal-code')!;
   }
 
+  function dealSelect(): HTMLSelectElement {
+    return element().querySelector('#review-deal-select')!;
+  }
+
+  function dealListStatus(): string | null {
+    return element().querySelector('#deal-list-status')!.textContent;
+  }
+
+  function flushDeals(response = deals): void {
+    http.expectOne({ method: 'GET', url: dealsEndpoint }).flush(response);
+    harness.detectChanges();
+  }
+
+  async function reopenReview(): Promise<void> {
+    await harness.navigateByUrl('/audio-upload');
+    await harness.navigateByUrl('/transcript-review');
+  }
+
   function approveButton(): HTMLButtonElement {
     return element().querySelector('button[type="submit"]')!;
   }
@@ -62,6 +86,12 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
   function setDealCode(value: string): void {
     dealInput().value = value;
     dealInput().dispatchEvent(new Event('input', { bubbles: true }));
+    harness.detectChanges();
+  }
+
+  function selectDeal(dealId: string): void {
+    dealSelect().value = dealId;
+    dealSelect().dispatchEvent(new Event('change', { bubbles: true }));
     harness.detectChanges();
   }
 
@@ -86,8 +116,94 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     http.expectNone(() => true);
   });
 
-  it('should reset Deal Code and validation when another document is explicitly selected', () => {
-    setDealCode('DEAL-PREVIOUS');
+  it('should display deal names and IDs and fall back to the ID when a name is missing', () => {
+    expect(element().querySelector('label[for="review-deal-select"]')?.textContent).toBe(
+      'Deal HubSpot',
+    );
+    expect(dealSelect().disabled).toBe(false);
+    expect(dealSelect().value).toBe('');
+    const options = Array.from(dealSelect().options).slice(1);
+    expect(options.map((option) => [option.value, option.textContent?.trim()])).toEqual([
+      ['101', 'Acme (101)'],
+      ['202', '202'],
+    ]);
+  });
+
+  it('should keep manual entry available while deals are loading and when the list is empty', async () => {
+    await reopenReview();
+
+    expect(dealListStatus()).toContain('Caricamento dei deal');
+    expect(dealSelect().disabled).toBe(true);
+    expect(dealInput().disabled).toBe(false);
+    setDealCode('Deal manuale');
+
+    flushDeals([]);
+
+    expect(dealListStatus()).toContain('Nessun deal disponibile');
+    expect(dealSelect().disabled).toBe(true);
+    expect(dealInput().value).toBe('Deal manuale');
+    expect(approveButton().disabled).toBe(false);
+  });
+
+  it('should allow manual approval after a 500 response from GET deals', async () => {
+    await reopenReview();
+    http
+      .expectOne({ method: 'GET', url: dealsEndpoint })
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    harness.detectChanges();
+
+    expect(dealListStatus()).toContain('Impossibile caricare i deal');
+    expect(dealSelect().disabled).toBe(true);
+    expect(dealInput().disabled).toBe(false);
+    setDealCode('Deal manuale');
+    submit();
+
+    const request = http.expectOne({ method: 'POST', url: endpoint });
+    expect(request.request.body.dealCode).toBe('Deal manuale');
+    request.flush({ status: 'success', dealId: '303', noteId: 'note-1', noteIds: ['note-1'] });
+    harness.detectChanges();
+    expect(element().querySelector('.success')?.textContent).toContain('note-1');
+  });
+
+  it('should replace manual input with the selected ID and send the revised text', () => {
+    const text = '  Testo rivisto.\nSeconda riga.  ';
+    setDealCode('Deal precedente');
+    editText(text);
+    selectDeal('101');
+
+    expect(dealInput().value).toBe('101');
+    expect(dealSelect().value).toBe('101');
+    http.expectNone(endpoint);
+    submit();
+
+    const request = http.expectOne({ method: 'POST', url: endpoint });
+    expect(request.request.body).toEqual({ dealCode: '101', text });
+    request.flush({ status: 'success', dealId: '101', noteId: 'note-1', noteIds: ['note-1'] });
+    harness.detectChanges();
+    expect(element().querySelector('.success')?.textContent).toContain('note-1');
+    expect(session.transcript()?.text).toBe(text);
+    expect(dealSelect().disabled).toBe(true);
+    expect(approveButton().disabled).toBe(true);
+  });
+
+  it.each(['Altro deal', '202', '101'])(
+    'should clear the menu and submit manual input %s after choosing a deal',
+    (code) => {
+      selectDeal('101');
+      setDealCode(code);
+
+      expect(dealInput().value).toBe(code);
+      expect(dealSelect().value).toBe('');
+      submit();
+
+      const request = http.expectOne({ method: 'POST', url: endpoint });
+      expect(request.request.body.dealCode).toBe(code);
+      request.flush({ status: 'success' });
+    },
+  );
+
+  it('should reset both deal controls and validation when the job ID changes', () => {
+    selectDeal('101');
     editText('');
     submit();
     expect(element().querySelector('#transcript-validation-error')).not.toBeNull();
@@ -97,6 +213,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
 
     expect(textarea().value).toBe('Testo di un altro documento.');
     expect(dealInput().value).toBe('');
+    expect(dealSelect().value).toBe('');
     expect(element().querySelector('[role="alert"]')).toBeNull();
     expect(approveButton().disabled).toBe(false);
     http.expectNone(() => true);
@@ -181,6 +298,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     expect(approveButton().disabled).toBe(true);
     expect(discardButton().disabled).toBe(true);
     expect(dealInput().disabled).toBe(true);
+    expect(dealSelect().disabled).toBe(true);
     expect(textarea().readOnly).toBe(true);
     submit();
     discardButton().click();
@@ -194,8 +312,8 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     editText('Correzione effettivamente approvata.');
     submit();
     http.expectOne(endpoint).flush({ status: 'success', noteId: 'note-456' });
-    await harness.navigateByUrl('/audio-upload');
-    await harness.navigateByUrl('/transcript-review');
+    await reopenReview();
+    flushDeals();
     expect(element().querySelector('.success')?.textContent).toContain('note-456');
     expect(textarea().value).toBe('Correzione effettivamente approvata.');
     expect(approveButton().disabled).toBe(true);
@@ -326,6 +444,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     await harness.navigateByUrl('/audio-upload');
     session.setTranscript({ id: 'new-job', text: 'Nuova trascrizione.' });
     await harness.navigateByUrl('/transcript-review');
+    flushDeals();
     expect(textarea().value).toBe('Nuova trascrizione.');
     expect(dealInput().value).toBe('');
     expect(approveButton().disabled).toBe(false);
@@ -363,6 +482,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
 
     await TestBed.inject(Router).navigateByUrl('/transcript-review');
     harness.detectChanges();
+    flushDeals();
     expect(approveButton().disabled).toBe(true);
     submit();
     http.expectNone(endpoint);

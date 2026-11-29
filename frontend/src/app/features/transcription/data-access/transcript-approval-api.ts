@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, TimeoutError, defer, finalize, map, shareReplay, tap, timeout } from 'rxjs';
 import { API_BASE_URL } from '../../../core/config/api-base-url';
 import {
+  HubSpotDeal,
   TranscriptApprovalRequest,
   TranscriptApprovalResponse,
 } from '../models/transcript-approval';
@@ -17,6 +18,12 @@ export class TranscriptApprovalApi {
   private readonly baseUrl = inject(API_BASE_URL).replace(/\/+$/, '');
   private readonly config = inject(TRANSCRIPT_APPROVAL_CONFIG);
   private readonly session = inject(TranscriptionSession);
+
+  listDeals(): Observable<readonly HubSpotDeal[]> {
+    return this.http
+      .get<readonly HubSpotDeal[]>(`${this.baseUrl}/hubspot/deals`)
+      .pipe(timeout(this.config.timeoutMs));
+  }
 
   approve(
     jobId: string,
