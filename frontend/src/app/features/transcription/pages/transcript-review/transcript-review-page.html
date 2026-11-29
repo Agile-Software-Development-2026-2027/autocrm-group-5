@@ -37,7 +37,11 @@
     </section>
 
     <section class="sticky-column" aria-label="Insights preview">
-      <app-insights-preview></app-insights-preview>
+      <app-insights-preview
+        [insights]="insights()"
+        [isLoading]="insightsLoading()"
+        [error]="insightsError()"
+      />
     </section>
   </div>
 }

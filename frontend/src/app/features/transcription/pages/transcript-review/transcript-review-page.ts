@@ -1,10 +1,26 @@
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  Signal,
+  signal,
+  untracked,
+  WritableSignal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranscriptEditor } from '../../components/transcript-editor/transcript-editor';
 import { TranscriptReviewActions } from '../../components/transcript-review-actions/transcript-review-actions';
 import { TranscriptionSession } from '../../data-access/transcription-session';
 import { TranscriptSource } from '../../models/transcript-source';
 import { InsightsPreview } from '../../components/insights-preview/insights-preview';
+import { InsightsApi, insightsErrorMessage } from '../../data-access/insight-api';
+import { Insight, InsightsState } from '../../models/insight';
+import { Subscription } from 'rxjs/internal/Subscription';
+import { HttpErrorResponse } from '@angular/common/http';
 
 interface ReviewDraft {
   readonly id: string;
@@ -26,6 +42,55 @@ export class TranscriptReviewPage {
   readonly showHeader = input(true);
   private readonly session = inject(TranscriptionSession);
   private readonly discardedId = signal<string | null>(null);
+  private readonly destroyRef = inject(DestroyRef);
+
+  // insights
+  private readonly insightApi: InsightsApi = inject(InsightsApi);
+
+  private insightsSubscription?: Subscription;
+  private readonly insightsState: WritableSignal<InsightsState> = signal<InsightsState>({
+    status: 'idle',
+  });
+
+  protected readonly insights: Signal<Insight[]> = computed(() => {
+    const currentState = this.insightsState();
+    return currentState.status === 'success' ? currentState.items : [];
+  });
+  protected readonly insightsLoading: Signal<boolean> = computed(
+    () => this.insightsState().status === 'loading',
+  );
+  protected readonly insightsError: Signal<string | null> = computed(() => {
+    const s = this.insightsState();
+    return s.status === 'error' ? s.message : null;
+  });
+  // -
+
+  constructor() {
+    effect(() => {
+      const t = this.transcript();
+      if (t) {
+        untracked(() => this.onTranscriptReady(t));
+      }
+    });
+    this.destroyRef.onDestroy(() => this.insightsSubscription?.unsubscribe());
+  }
+
+  private onTranscriptReady(transcriptSource: TranscriptSource): void {
+    console.log('Testo arrivato:', transcriptSource.id, transcriptSource.text);
+
+    this.insightsSubscription?.unsubscribe();
+    this.insightsState.set({ status: 'loading' });
+    this.insightsSubscription = this.insightApi
+      .processInsights(transcriptSource.id, transcriptSource.text)
+      .subscribe({
+        next: (items) => this.insightsState.set({ status: 'success', items }),
+        error: (err: HttpErrorResponse) =>
+          this.insightsState.set({
+            status: 'error',
+            message: insightsErrorMessage(err),
+          }),
+      });
+  }
 
   private readonly draft = linkedSignal<TranscriptSource | null, ReviewDraft | null>({
     source: this.transcript,
