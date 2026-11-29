@@ -7,7 +7,7 @@ import { Insight } from '../models/insight';
 @Injectable({ providedIn: 'root' })
 export class InsightsApi {
   USE_MOCK = true;
-  MOCK_FAILS = true;
+  MOCK_FAILS = false;
 
   MOCK_INSIGHTS: Insight[] = [
     { id: '0', type: 'TASK', text: 'Complete project documentation' },
@@ -56,5 +56,5 @@ export function insightsErrorMessage(error: unknown): string {
     if (error.status === 502) return 'Il servizio non è disponibile.';
     if (error.status === 0) return "Errore di rete durante l'estrazione degli action point e task.";
   }
-  return 'Impossibile caricare gli action points o i task.';
+  return 'Impossibile estrarre gli action points e/o i task.';
 }

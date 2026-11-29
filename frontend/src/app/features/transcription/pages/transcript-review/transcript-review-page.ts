@@ -21,6 +21,9 @@ import { InsightsApi, insightsErrorMessage } from '../../data-access/insight-api
 import { Insight, InsightsState } from '../../models/insight';
 import { Subscription } from 'rxjs/internal/Subscription';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Subject } from 'rxjs/internal/Subject';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 interface ReviewDraft {
   readonly id: string;
@@ -65,6 +68,8 @@ export class TranscriptReviewPage {
   });
   // -
 
+  private readonly textChanges$ = new Subject<TranscriptSource>();
+
   constructor() {
     effect(() => {
       const t = this.transcript();
@@ -72,24 +77,41 @@ export class TranscriptReviewPage {
         untracked(() => this.onTranscriptReady(t));
       }
     });
+
+    this.textChanges$
+      .pipe(
+        debounceTime(500),
+        map((value) => {
+          return {
+            ...value,
+            text: value.text.trim(),
+          };
+        }),
+        distinctUntilChanged(
+          (previous, current) => previous.id === current.id && previous.text === current.text,
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((transcriptSource) => {
+        this.onDebouncedTextChange(transcriptSource);
+      });
+
     this.destroyRef.onDestroy(() => this.insightsSubscription?.unsubscribe());
+  }
+
+  private loadInsights(source: TranscriptSource): void {
+    this.insightsSubscription?.unsubscribe();
+    this.insightsState.set({ status: 'loading' });
+    this.insightsSubscription = this.insightApi.processInsights(source.id, source.text).subscribe({
+      next: (items) => this.insightsState.set({ status: 'success', items }),
+      error: (err: HttpErrorResponse) =>
+        this.insightsState.set({ status: 'error', message: insightsErrorMessage(err) }),
+    });
   }
 
   private onTranscriptReady(transcriptSource: TranscriptSource): void {
     console.log('Testo arrivato:', transcriptSource.id, transcriptSource.text);
-
-    this.insightsSubscription?.unsubscribe();
-    this.insightsState.set({ status: 'loading' });
-    this.insightsSubscription = this.insightApi
-      .processInsights(transcriptSource.id, transcriptSource.text)
-      .subscribe({
-        next: (items) => this.insightsState.set({ status: 'success', items }),
-        error: (err: HttpErrorResponse) =>
-          this.insightsState.set({
-            status: 'error',
-            message: insightsErrorMessage(err),
-          }),
-      });
+    this.loadInsights(transcriptSource);
   }
 
   private readonly draft = linkedSignal<TranscriptSource | null, ReviewDraft | null>({
@@ -153,6 +175,17 @@ export class TranscriptReviewPage {
     if (this.editorLocked()) {
       return;
     }
+
+    const currentDraft: ReviewDraft | null = this.draft();
+    if (!currentDraft) return;
+
     this.draft.update((draft) => (draft ? { ...draft, text } : null));
+
+    this.textChanges$.next({ id: currentDraft.id, text });
+  }
+
+  private onDebouncedTextChange(transcriptSource: TranscriptSource): void {
+    this.loadInsights(transcriptSource);
+    console.log(transcriptSource);
   }
 }
