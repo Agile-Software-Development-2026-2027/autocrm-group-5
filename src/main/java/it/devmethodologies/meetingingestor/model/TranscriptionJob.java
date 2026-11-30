@@ -1,8 +1,6 @@
 package it.devmethodologies.meetingingestor.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-
-import javax.crypto.spec.PSource;
 import java.time.Instant;
 import java.util.Objects;
 

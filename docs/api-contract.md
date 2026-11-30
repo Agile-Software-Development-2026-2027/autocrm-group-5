@@ -459,30 +459,3 @@ Returns every stored transcript, newest first.
   ```
 * **Empty Response (200 OK):** `[]` when no transcript is stored.
 
-
----
-
-# Sprint 3: Transcript List
-
-Lists the transcripts stored in the database (SCRUM-88): manual uploads and Fireflies meetings.
-
-## 1. List Transcripts (SCRUM-90)
-Returns every stored transcript, newest first.
-
-* **Endpoint:** `GET /api/transcriptions`
-* **Success Response (200 OK):**
-  ```json
-  [
-    {
-      "jobId": "string (upload job id, or the Fireflies meeting id)",
-      "title": "string (file name for uploads, meeting title for Fireflies)",
-      "source": "MANUAL | FIREFLIES",
-      "status": "processing | done | failed",
-      "transcript": "string (null while processing)",
-      "errorMessage": "string (only when failed, otherwise null)",
-      "createdAt": "string (ISO-8601, UTC)",
-      "updatedAt": "string (ISO-8601, UTC)"
-    }
-  ]
-  ```
-* **Empty Response (200 OK):** `[]` when no transcript is stored.
