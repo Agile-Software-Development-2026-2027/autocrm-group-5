@@ -82,3 +82,5 @@ jobs:
         run: python manage.py test -v 2
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-secret
+          KEYPOINTS_API_KEY: api-just-for-test
+          LLM_MODEL: gemini-3.5-flash-lite

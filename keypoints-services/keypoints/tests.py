@@ -143,6 +143,17 @@ class ExtractionLlmTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()['tasks'], [])
 
+    def test_null_language_and_optional_fields_default_cleanly(self, mock_openai):
+        mock_openai.return_value = _llm_answer(json.dumps(VALID_RESULT))
+        response = self._post({
+            'transcript': 'Marco: ok',
+            'language': None,
+            'meetingTitle': None,
+            'meetingDate': None,
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()['language'], 'it')
+
     def test_rate_limit_returns_429_with_retry_after(self, mock_openai):
         client = MagicMock()
         client.chat.completions.create.side_effect = _http_error(
