@@ -1,11 +1,13 @@
 package it.devmethodologies.meetingingestor.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import javax.crypto.spec.PSource;
 import java.time.Instant;
 import java.util.Objects;
 
 public record TranscriptionJob(
-        String id,
+        @JsonProperty("jobId") String id,
         String title,
         TranscriptChannel source,
         JobStatus status,

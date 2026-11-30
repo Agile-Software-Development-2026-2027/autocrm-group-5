@@ -18,4 +18,8 @@ public interface JobRepository {
     Optional<TranscriptionJob> findById(String id);
 
     List<TranscriptionJob> findByStatus(JobStatus status);
+    /**
+     * Returns all jobs, newest first.
+     */
+    List<TranscriptionJob> findAllNewestFirst();
 }

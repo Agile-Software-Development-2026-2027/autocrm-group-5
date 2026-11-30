@@ -13,10 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 
 @RestController
@@ -66,10 +63,11 @@ public class TranscriptionController {
         String jobId = transcriptionService.submit(tempFile, null, file.getOriginalFilename());
         return ResponseEntity.accepted().body(Map.of("jobId", jobId, "status", JobStatus.PROCESSING));
     }
-
-
-
-
+    // SCRUM-90: list every stored transcript, newest first
+    @GetMapping
+    public ResponseEntity<List<TranscriptionJob>> list() {
+        return ResponseEntity.ok(transcriptionService.findAllJobs());
+    }
     private boolean isFileAccepted(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             return false;
