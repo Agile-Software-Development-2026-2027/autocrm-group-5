@@ -101,6 +101,12 @@ export class TranscriptReviewPage {
 
   private loadInsights(source: TranscriptSource): void {
     this.insightsSubscription?.unsubscribe();
+    
+    if (!source.text.trim()) {
+      this.insightsState.set({ status: 'idle' });
+      return;
+    }
+
     this.insightsState.set({ status: 'loading' });
     this.insightsSubscription = this.insightApi.processInsights(source.id, source.text).subscribe({
       next: (items) => this.insightsState.set({ status: 'success', items }),
