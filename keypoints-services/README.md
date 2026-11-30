@@ -25,7 +25,7 @@ Then run the command above again.
 
 ## Environment variables
 
-Set them in the shell **before** starting `run.ps1`. Nothing secret is ever committed.
+Set them in the shell **before** starting `run.ps1`, or place them in `keypoints-services/.env` (or the repository root `.env`). Shell environment variables take precedence. Nothing secret is ever committed.
 
 | Variable | Required | Default | Meaning |
 |---|---|---|---|
