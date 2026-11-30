@@ -52,8 +52,10 @@ class ExtractionView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         result = extract_action_items(
-            data['transcript'], data['language'],
-            data.get('meetingTitle'), data.get('meetingDate'),
+            data['transcript'],
+            data.get('language') or 'it',
+            data.get('meetingTitle') or None,
+            data.get('meetingDate'),
         )
         return Response(result)
 
