@@ -22,6 +22,7 @@ export class TranscriptReviewPage {
   readonly transcript = input<TranscriptSource | null>(null);
   readonly loadError = input<string | null>(null);
   readonly actionsEnabled = input(false);
+  readonly showHeader = input(true);
   private readonly session = inject(TranscriptionSession);
   private readonly discardedId = signal<string | null>(null);
 

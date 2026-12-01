@@ -19,39 +19,6 @@ h2 {
   color: var(--color-muted);
   font-size: 0.8rem;
 }
-label {
-  display: block;
-  color: var(--color-ink);
-  font-size: 0.87rem;
-  font-weight: 650;
-}
-label span {
-  color: var(--color-brand);
-}
-.hint {
-  margin-top: 0.3rem;
-  color: var(--color-muted);
-  font-size: 0.73rem;
-}
-.deal-list-message {
-  margin-block: 0 1rem;
-}
-input,
-select {
-  display: block;
-  width: 100%;
-  min-height: 46px;
-  margin-block: 0.75rem 1rem;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid var(--color-control-line);
-  border-radius: 8px;
-  background: #fdfefb;
-  color: var(--color-ink);
-  font-size: 1rem;
-}
-input[aria-invalid='true'] {
-  border-color: var(--color-danger);
-}
 .buttons {
   display: grid;
   gap: 0.6rem;
@@ -84,9 +51,7 @@ button:not(:disabled):hover {
 .discard:not(:disabled):hover {
   background: var(--color-bg);
 }
-button:disabled,
-input:disabled,
-select:disabled {
+button:disabled {
   opacity: 0.58;
   cursor: not-allowed;
 }

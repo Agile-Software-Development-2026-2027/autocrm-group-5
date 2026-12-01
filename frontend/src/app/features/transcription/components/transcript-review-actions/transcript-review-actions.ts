@@ -1,13 +1,12 @@
 import {
   Component,
   DestroyRef,
-  OnInit,
   computed,
   inject,
   input,
   linkedSignal,
   output,
-  signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -15,20 +14,16 @@ import {
   transcriptApprovalErrorMessage,
 } from '../../data-access/transcript-approval-api';
 import { TranscriptionSession } from '../../data-access/transcription-session';
-import { HubSpotDeal } from '../../models/transcript-approval';
-
-type DealDestination = { readonly source: 'manual' | 'dropdown'; readonly code: string };
-type DealListState =
-  | { readonly status: 'loading' | 'error' }
-  | { readonly status: 'loaded'; readonly deals: readonly HubSpotDeal[] };
+import { HubSpotDealSelector } from '../hubspot-deal-selector/hubspot-deal-selector';
 
 @Component({
   selector: 'app-transcript-review-actions',
   standalone: true,
+  imports: [HubSpotDealSelector],
   templateUrl: './transcript-review-actions.html',
   styleUrl: './transcript-review-actions.css',
 })
-export class TranscriptReviewActions implements OnInit {
+export class TranscriptReviewActions {
   readonly jobId = input.required<string>();
   readonly text = input.required<string>();
   readonly discarded = output<string>();
@@ -37,16 +32,8 @@ export class TranscriptReviewActions implements OnInit {
   private readonly session = inject(TranscriptionSession);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly destination = linkedSignal<string, DealDestination>({
-    source: this.jobId,
-    computation: () => ({ source: 'manual', code: '' }),
-  });
-  protected readonly dealCode = computed(() => this.destination().code);
-  protected readonly selectedDealId = computed(() => {
-    const destination = this.destination();
-    return destination.source === 'dropdown' ? destination.code : '';
-  });
-  protected readonly dealList = signal<DealListState>({ status: 'loading' });
+  private readonly dealSelector = viewChild(HubSpotDealSelector);
+  private readonly dealCode = computed(() => this.dealSelector()?.dealCode() ?? '');
   protected readonly attempted = linkedSignal<string, boolean>({
     source: this.jobId,
     computation: () => false,
@@ -55,7 +42,7 @@ export class TranscriptReviewActions implements OnInit {
     source: this.jobId,
     computation: () => null,
   });
-  protected readonly busy = computed(() => this.session.approvalInProgress() !== null);
+  protected readonly busy = this.api.syncInProgress;
   protected readonly eligible = computed(
     () => this.session.transcript()?.id === this.jobId() && !this.session.decisionFor(this.jobId()),
   );
@@ -78,26 +65,6 @@ export class TranscriptReviewActions implements OnInit {
       ? 'La trascrizione è vuota. Inserisci il testo prima di approvare.'
       : null,
   );
-
-  ngOnInit(): void {
-    this.api
-      .listDeals()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (deals) => this.dealList.set({ status: 'loaded', deals }),
-        error: () => this.dealList.set({ status: 'error' }),
-      });
-  }
-
-  protected onDealSelected(dealId: string): void {
-    this.destination.set({ source: 'dropdown', code: dealId });
-    this.requestError.set(null);
-  }
-
-  protected onDealCodeInput(value: string): void {
-    this.destination.set({ source: 'manual', code: value });
-    this.requestError.set(null);
-  }
 
   protected approve(event: Event): void {
     event.preventDefault();

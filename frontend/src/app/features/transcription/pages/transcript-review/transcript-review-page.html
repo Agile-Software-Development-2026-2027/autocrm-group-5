@@ -1,8 +1,10 @@
-<header class="page-header">
-  <p class="eyebrow">02 / Il valore della conversazione</p>
-  <h1>Transcript Review</h1>
-  <p>Rivedi i dettagli, correggi il testo e prepara la nota per il Deal giusto.</p>
-</header>
+@if (showHeader()) {
+  <header class="page-header">
+    <p class="eyebrow">02 / Il valore della conversazione</p>
+    <h1>Transcript Review</h1>
+    <p>Rivedi i dettagli, correggi il testo e prepara la nota per il Deal giusto.</p>
+  </header>
+}
 @if (isDiscarded()) {
   <section class="discarded-state" role="status">
     <span class="discarded-symbol" aria-hidden="true">✓</span>

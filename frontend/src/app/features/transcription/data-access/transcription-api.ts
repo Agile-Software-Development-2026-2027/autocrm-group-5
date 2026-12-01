@@ -3,7 +3,11 @@ import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, filter, map, switchMap, take, timeout, timer } from 'rxjs';
 import { API_BASE_URL } from '../../../core/config/api-base-url';
 import { TranscriptSource } from '../models/transcript-source';
-import { TranscriptionJob, TranscriptionUpload } from '../models/transcription-job';
+import {
+  TranscriptListItem,
+  TranscriptionJob,
+  TranscriptionUpload,
+} from '../models/transcription-job';
 import { TranscriptionError } from './transcription-errors';
 import { TRANSCRIPTION_TIMING } from './transcription-timing';
 
@@ -12,6 +16,18 @@ export class TranscriptionApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL).replace(/\/+$/, '');
   private readonly timing = inject(TRANSCRIPTION_TIMING);
+
+  listTranscripts(): Observable<readonly TranscriptListItem[]> {
+    return this.http.get<unknown>(`${this.baseUrl}/transcriptions`).pipe(
+      timeout(this.timing.requestTimeoutMs),
+      map((response) => {
+        if (!Array.isArray(response) || !response.every(isTranscriptListItem)) {
+          throw invalidResponse();
+        }
+        return response;
+      }),
+    );
+  }
 
   upload(file: File): Observable<TranscriptionUpload> {
     const body = new FormData();
@@ -81,6 +97,20 @@ export class TranscriptionApi {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function isTranscriptListItem(value: unknown): value is TranscriptListItem {
+  return (
+    isRecord(value) &&
+    typeof value['jobId'] === 'string' &&
+    value['jobId'].trim() !== '' &&
+    typeof value['title'] === 'string' &&
+    (value['source'] === 'MANUAL' || value['source'] === 'FIREFLIES') &&
+    (value['status'] === 'processing' ||
+      value['status'] === 'done' ||
+      value['status'] === 'failed') &&
+    (value['transcript'] === null || typeof value['transcript'] === 'string')
+  );
 }
 
 function invalidResponse(): TranscriptionError {

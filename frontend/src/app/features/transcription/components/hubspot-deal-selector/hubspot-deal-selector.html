@@ -1,0 +1,46 @@
+@let list = dealList();
+<label [attr.for]="idPrefix() + '-deal-select'">Deal HubSpot</label>
+<select
+  #dealSelect
+  [id]="idPrefix() + '-deal-select'"
+  [value]="selectedDealId()"
+  [disabled]="disabled() || list.status !== 'loaded' || list.deals.length === 0"
+  aria-describedby="deal-list-status"
+  (change)="onDealSelected(dealSelect.value)"
+>
+  <option value="" disabled>Seleziona un deal</option>
+  @if (list.status === 'loaded') {
+    @for (deal of list.deals; track deal.dealId) {
+      <option [value]="deal.dealId">
+        {{ deal.dealName?.trim() ? deal.dealName + ' (' + deal.dealId + ')' : deal.dealId }}
+      </option>
+    }
+  }
+</select>
+<div id="deal-list-status" role="status">
+  @if (list.status === 'loading') {
+    <p class="hint deal-list-message">Caricamento dei deal…</p>
+  } @else if (list.status === 'error') {
+    <p class="hint deal-list-message">Impossibile caricare i deal. Puoi inserirne uno a mano.</p>
+  } @else if (list.status === 'loaded' && list.deals.length === 0) {
+    <p class="hint deal-list-message">Nessun deal disponibile. Puoi inserirne uno a mano.</p>
+  }
+</div>
+<label [attr.for]="idPrefix() + '-deal-code'">Deal Code</label>
+<p id="deal-code-help" class="hint">Puoi inserire anche il nome o l’ID del deal a mano.</p>
+<input
+  #dealInput
+  [id]="idPrefix() + '-deal-code'"
+  name="dealCode"
+  type="text"
+  autocomplete="off"
+  required
+  [value]="dealCode()"
+  [disabled]="disabled()"
+  [attr.aria-invalid]="validationError() ? 'true' : 'false'"
+  [attr.aria-describedby]="validationError() ? 'deal-code-help deal-code-error' : 'deal-code-help'"
+  (input)="onDealCodeInput(dealInput.value)"
+/>
+@if (validationError(); as error) {
+  <p id="deal-code-error" class="error" role="alert">{{ error }}</p>
+}

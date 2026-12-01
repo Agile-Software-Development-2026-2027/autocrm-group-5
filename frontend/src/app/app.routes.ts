@@ -34,6 +34,22 @@ export function createAppRoutes(includeReviewDemo: boolean): Routes {
           (module) => module.TranscriptReviewRoute,
         ),
     },
+    {
+      path: 'transcriptions',
+      title: 'Trascrizioni | AutoCRM',
+      loadComponent: () =>
+        import('./features/transcription/pages/transcript-list/transcript-list-page').then(
+          (module) => module.TranscriptListPage,
+        ),
+    },
+    {
+      path: 'transcriptions/:jobId',
+      title: 'Transcript Review | AutoCRM',
+      loadComponent: () =>
+        import('./features/transcription/pages/transcript-review/stored-transcript-review-route').then(
+          (module) => module.StoredTranscriptReviewRoute,
+        ),
+    },
     { path: '**', redirectTo: 'audio-upload' },
   ];
 }

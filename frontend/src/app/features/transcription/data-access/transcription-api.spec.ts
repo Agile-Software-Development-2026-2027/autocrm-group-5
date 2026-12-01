@@ -40,6 +40,35 @@ describe('TranscriptionApi with an HTTP mock', () => {
     vi.useRealTimers();
   });
 
+  it('should GET stored transcripts through the configured base URL', () => {
+    const rows = [
+      {
+        jobId: 'meeting-9',
+        title: 'Riunione',
+        source: 'FIREFLIES',
+        status: 'done',
+        transcript: 'Appunti della riunione.',
+      },
+    ];
+    const next = vi.fn();
+    api.listTranscripts().subscribe(next);
+
+    http.expectOne({ method: 'GET', url: `${baseUrl}/transcriptions` }).flush(rows);
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(rows);
+  });
+
+  it('should report an invalid transcript list response', () => {
+    const error = vi.fn();
+    api.listTranscripts().subscribe({ error });
+
+    http.expectOne({ method: 'GET', url: `${baseUrl}/transcriptions` }).flush({ rows: [] });
+
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('non valida') }),
+    );
+  });
+
   it('should POST multipart field file without setting its Content-Type manually', () => {
     const file = new File(['audio'], 'registrazione.wav', { type: 'audio/wav' });
     const next = vi.fn();
