@@ -34,6 +34,20 @@ describe('TranscriptApprovalApi — intercepted HTTP only', () => {
     vi.useRealTimers();
   });
 
+  it('should load HubSpot deals through the configured API base URL', () => {
+    const deals = [
+      { dealId: '123', dealName: 'Acme', dealStage: 'qualifiedtobuy' },
+      { dealId: '456', dealName: null, dealStage: null },
+    ];
+    const next = vi.fn();
+    api.listDeals().subscribe(next);
+
+    http.expectOne({ method: 'GET', url: 'http://localhost:8080/api/hubspot/deals' }).flush(deals);
+
+    expect(next).toHaveBeenCalledWith(deals);
+    expect(session.approvalInProgress()).toBeNull();
+  });
+
   it('should use the actual endpoint and exactly the JSON fields supplied by the caller', () => {
     const next = vi.fn();
     api.approve('job-77', payload).subscribe(next);

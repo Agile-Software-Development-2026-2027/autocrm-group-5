@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   output,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -13,10 +14,12 @@ import {
   transcriptApprovalErrorMessage,
 } from '../../data-access/transcript-approval-api';
 import { TranscriptionSession } from '../../data-access/transcription-session';
+import { HubSpotDealSelector } from '../hubspot-deal-selector/hubspot-deal-selector';
 
 @Component({
   selector: 'app-transcript-review-actions',
   standalone: true,
+  imports: [HubSpotDealSelector],
   templateUrl: './transcript-review-actions.html',
   styleUrl: './transcript-review-actions.css',
 })
@@ -29,10 +32,8 @@ export class TranscriptReviewActions {
   private readonly session = inject(TranscriptionSession);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly dealCode = linkedSignal<string, string>({
-    source: this.jobId,
-    computation: () => '',
-  });
+  private readonly dealSelector = viewChild(HubSpotDealSelector);
+  private readonly dealCode = computed(() => this.dealSelector()?.dealCode() ?? '');
   protected readonly attempted = linkedSignal<string, boolean>({
     source: this.jobId,
     computation: () => false,
@@ -41,7 +42,7 @@ export class TranscriptReviewActions {
     source: this.jobId,
     computation: () => null,
   });
-  protected readonly busy = computed(() => this.session.approvalInProgress() !== null);
+  protected readonly busy = this.api.syncInProgress;
   protected readonly eligible = computed(
     () => this.session.transcript()?.id === this.jobId() && !this.session.decisionFor(this.jobId()),
   );
@@ -64,11 +65,6 @@ export class TranscriptReviewActions {
       ? 'La trascrizione è vuota. Inserisci il testo prima di approvare.'
       : null,
   );
-
-  protected onDealCodeInput(value: string): void {
-    this.dealCode.set(value);
-    this.requestError.set(null);
-  }
 
   protected approve(event: Event): void {
     event.preventDefault();

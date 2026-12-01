@@ -1,4 +1,4 @@
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { App } from './app';
@@ -31,7 +31,7 @@ describe('App', () => {
     expect(element.querySelector('main h1')?.textContent).toBe('Audio Upload');
   });
 
-  it('should navigate using both links and mark the current page', async () => {
+  it('should navigate using the main links and mark the current page', async () => {
     const fixture = await renderApp();
     const element: HTMLElement = fixture.nativeElement;
     const router = TestBed.inject(Router);
@@ -39,9 +39,23 @@ describe('App', () => {
     const reviewLink = element.querySelector<HTMLAnchorElement>(
       'nav a[href="/transcript-review"]',
     )!;
+    const listLink = element.querySelector<HTMLAnchorElement>('nav a[href="/transcriptions"]')!;
 
     expect(uploadLink.getAttribute('aria-current')).toBe('page');
     expect(reviewLink.hasAttribute('aria-current')).toBe(false);
+
+    listLink.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne((request) => request.method === 'GET' && request.url.endsWith('/transcriptions'))
+      .flush([]);
+
+    expect(router.url).toBe('/transcriptions');
+    expect(element.querySelector('main h1')?.textContent).toBe('Trascrizioni');
+    expect(listLink.getAttribute('aria-current')).toBe('page');
+    expect(listLink.querySelector('.nav-number')?.textContent).toBe('03');
+    expect(uploadLink.hasAttribute('aria-current')).toBe(false);
 
     reviewLink.click();
     await fixture.whenStable();

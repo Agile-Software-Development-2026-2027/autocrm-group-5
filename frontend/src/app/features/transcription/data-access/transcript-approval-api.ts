@@ -1,10 +1,13 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, TimeoutError, defer, finalize, map, shareReplay, tap, timeout } from 'rxjs';
 import { API_BASE_URL } from '../../../core/config/api-base-url';
 import {
+  HubSpotDeal,
   TranscriptApprovalRequest,
   TranscriptApprovalResponse,
+  TranscriptListSyncRequest,
+  TranscriptListSyncResponse,
 } from '../models/transcript-approval';
 import { TRANSCRIPT_APPROVAL_CONFIG } from './transcript-approval.config';
 import { TranscriptionSession } from './transcription-session';
@@ -17,6 +20,16 @@ export class TranscriptApprovalApi {
   private readonly baseUrl = inject(API_BASE_URL).replace(/\/+$/, '');
   private readonly config = inject(TRANSCRIPT_APPROVAL_CONFIG);
   private readonly session = inject(TranscriptionSession);
+  private readonly listSyncPending = signal(false);
+  readonly syncInProgress = computed(
+    () => this.listSyncPending() || this.session.approvalInProgress() !== null,
+  );
+
+  listDeals(): Observable<readonly HubSpotDeal[]> {
+    return this.http
+      .get<readonly HubSpotDeal[]>(`${this.baseUrl}/hubspot/deals`)
+      .pipe(timeout(this.config.timeoutMs));
+  }
 
   approve(
     jobId: string,
@@ -33,32 +46,18 @@ export class TranscriptApprovalApi {
           'La trascrizione è vuota. Inserisci il testo prima di approvare.',
         );
       }
-      if (!this.session.beginApproval(jobId)) {
+      if (this.listSyncPending() || !this.session.beginApproval(jobId)) {
         throw new TranscriptApprovalError(
           'Questa trascrizione non è disponibile per una nuova approvazione.',
         );
       }
 
-      return this.http.post<unknown>(`${this.baseUrl}${this.config.endpoint}`, request).pipe(
-        timeout(this.config.timeoutMs),
-        map((response): TranscriptApprovalResponse => {
-          if (
-            typeof response !== 'object' ||
-            response === null ||
-            !('status' in response) ||
-            response.status !== 'success'
-          ) {
-            throw new TranscriptApprovalError(
-              "Il backend ha restituito una risposta incompleta. L'esito non è verificabile: controlla che la nota non sia già stata creata prima di riprovare.",
-            );
-          }
-          const body = response as Record<string, unknown>;
-          return {
-            status: 'success',
-            dealId: optionalId(body['dealId']),
-            noteId: optionalId(body['noteId']),
-          };
-        }),
+      return this.postSync(request).pipe(
+        map((body): TranscriptApprovalResponse => ({
+          status: 'success',
+          dealId: optionalId(body['dealId']),
+          noteId: optionalId(body['noteId']),
+        })),
         tap((response) => this.session.completeApproval(jobId, response, request.text)),
         finalize(() => this.session.endApproval(jobId)),
       );
@@ -66,6 +65,62 @@ export class TranscriptApprovalApi {
       // La richiesta già avviata continua se la UI viene distrutta: l'esito resta nella sessione.
       // Non usare retry: una seconda richiesta potrebbe creare una nota duplicata.
       shareReplay({ bufferSize: 1, refCount: false }),
+    );
+  }
+
+  syncFromList(payload: TranscriptListSyncRequest): Observable<TranscriptListSyncResponse> {
+    const request: TranscriptListSyncRequest = {
+      dealCode: payload.dealCode,
+      transcripts: payload.transcripts.map(({ text }) => ({ text })),
+    };
+
+    return defer(() => {
+      if (this.syncInProgress()) {
+        throw new TranscriptApprovalError('È già in corso un invio a HubSpot.');
+      }
+      if (
+        !request.dealCode.trim() ||
+        !request.transcripts.length ||
+        request.transcripts.some(({ text }) => !text.trim())
+      ) {
+        throw new TranscriptApprovalError('Indica un deal e seleziona almeno una trascrizione.');
+      }
+      this.listSyncPending.set(true);
+      return this.postSync(request).pipe(
+        map((body): TranscriptListSyncResponse => {
+          const noteIds: unknown = body['noteIds'];
+          if (
+            !Array.isArray(noteIds) ||
+            noteIds.length !== request.transcripts.length ||
+            !noteIds.every((id): id is string => optionalId(id) !== undefined)
+          ) {
+            throw new TranscriptApprovalError('Il backend ha restituito una risposta incompleta.');
+          }
+          return { noteIds };
+        }),
+        finalize(() => this.listSyncPending.set(false)),
+      );
+    }).pipe(shareReplay({ bufferSize: 1, refCount: false }));
+  }
+
+  private postSync(
+    request: TranscriptApprovalRequest | TranscriptListSyncRequest,
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<unknown>(`${this.baseUrl}${this.config.endpoint}`, request).pipe(
+      timeout(this.config.timeoutMs),
+      map((response) => {
+        if (
+          typeof response !== 'object' ||
+          response === null ||
+          !('status' in response) ||
+          response.status !== 'success'
+        ) {
+          throw new TranscriptApprovalError(
+            "Il backend ha restituito una risposta incompleta. L'esito non è verificabile: controlla che la nota non sia già stata creata prima di riprovare.",
+          );
+        }
+        return response as Record<string, unknown>;
+      }),
     );
   }
 }

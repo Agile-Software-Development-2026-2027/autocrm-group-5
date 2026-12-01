@@ -2,26 +2,12 @@
   <p class="eyebrow">La prossima azione</p>
   <h2>Invia al Deal</h2>
   <p class="form-intro">Associa il testo rivisto alla giusta opportunità commerciale.</p>
-  <label for="review-deal-code">Deal Code</label>
-  <p id="deal-code-help" class="hint">
-    Inserisci il codice del Deal a cui associare la trascrizione.
-  </p>
-  <input
-    #dealInput
-    id="review-deal-code"
-    name="dealCode"
-    type="text"
-    autocomplete="off"
-    required
-    [value]="dealCode()"
+  <app-hubspot-deal-selector
+    [resetKey]="jobId()"
     [disabled]="busy() || !eligible()"
-    [attr.aria-invalid]="dealCodeError() ? 'true' : 'false'"
-    [attr.aria-describedby]="dealCodeError() ? 'deal-code-help deal-code-error' : 'deal-code-help'"
-    (input)="onDealCodeInput(dealInput.value)"
+    [validationError]="dealCodeError()"
+    (changed)="requestError.set(null)"
   />
-  @if (dealCodeError(); as error) {
-    <p id="deal-code-error" class="error" role="alert">{{ error }}</p>
-  }
   @if (textError(); as error) {
     <p id="transcript-validation-error" class="error" role="alert">{{ error }}</p>
     <a class="correction-link" href="#transcript-text">Vai al testo della trascrizione</a>

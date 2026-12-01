@@ -1,0 +1,120 @@
+<header class="page-header">
+  <h1>Trascrizioni</h1>
+  <p>Consulta le trascrizioni salvate. Seleziona un titolo per aprire il testo nell’editor.</p>
+</header>
+
+@let result = state();
+@switch (result.kind) {
+  @case ('loading') {
+    <p class="list-loading" role="status">Caricamento delle trascrizioni…</p>
+  }
+  @case ('error') {
+    <div class="list-error">
+      <p role="alert">Impossibile caricare le trascrizioni.</p>
+      <button class="list-action" type="button" (click)="retry()">Riprova</button>
+    </div>
+  }
+  @case ('loaded') {
+    @if (result.rows.length === 0) {
+      <section class="list-empty" aria-labelledby="transcript-empty-title">
+        <div role="status">
+          <h2 id="transcript-empty-title">Nessuna trascrizione salvata.</h2>
+        </div>
+        <a class="list-action" routerLink="/audio-upload">Carica un audio</a>
+      </section>
+    } @else {
+      <div class="list-table">
+        <table role="table" aria-label="Trascrizioni salvate">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th class="title-column" role="columnheader" scope="col">Titolo</th>
+              <th class="source-column" role="columnheader" scope="col">Sorgente</th>
+              <th role="columnheader" scope="col">Stato</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            @for (row of result.rows; track row.jobId) {
+              @let reason = unavailableReason(row);
+              <tr role="row">
+                <th role="rowheader" scope="row">
+                  <div class="row-title">
+                    <label class="row-selection">
+                      <input
+                        #checkbox
+                        type="checkbox"
+                        [attr.aria-label]="'Seleziona ' + row.title"
+                        [checked]="selectedIds().has(row.jobId)"
+                        [disabled]="busy() || reason !== null"
+                        (change)="toggleSelected(row, checkbox.checked)"
+                      />
+                    </label>
+                    @if (reason) {
+                      <span>{{ row.title }}</span>
+                    } @else {
+                      <a class="transcript-link" [routerLink]="['/transcriptions', row.jobId]">
+                        <span class="transcript-title">{{ row.title }}</span>
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    }
+                  </div>
+                </th>
+                <td class="source" role="cell">
+                  <span class="mobile-label" aria-hidden="true">Sorgente</span>
+                  {{ sourceLabels[row.source] }}
+                </td>
+                <td role="cell">
+                  <span class="mobile-label" aria-hidden="true">Stato</span>
+                  <span
+                    class="transcript-status"
+                    [class.status-processing]="row.status === 'processing'"
+                    [class.status-failed]="row.status === 'failed'"
+                  >
+                    {{ statusLabels[row.status] }}
+                  </span>
+                  @if (reason) {
+                    <p class="reason">{{ reason }}</p>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (hasSelectableRows()) {
+        <form
+          class="list-sync"
+          novalidate
+          (submit)="send($event)"
+          aria-labelledby="list-sync-title"
+        >
+          <h2 id="list-sync-title">Invia a HubSpot</h2>
+          <p class="selection-count" role="status">
+            @if (selectedTranscripts().length > 0) {
+              Trascrizioni selezionate: {{ selectedTranscripts().length }}
+            } @else {
+              Seleziona le trascrizioni da inviare allo stesso deal.
+            }
+          </p>
+          <app-hubspot-deal-selector
+            idPrefix="list"
+            [disabled]="busy()"
+            (changed)="sendError.set(null)"
+          />
+          <button class="list-action" type="submit" [disabled]="!canSend()">Invia a HubSpot</button>
+          @if (busy()) {
+            <p class="list-loading sync-feedback" role="status">Invio a HubSpot in corso…</p>
+          }
+          @if (sendError(); as error) {
+            <p class="list-error sync-feedback" role="alert">{{ error }}</p>
+          }
+          @if (sentNotes().length > 0) {
+            <div class="sync-success sync-feedback" role="status">
+              <p>Invio completato. Note create: {{ sentNotes().length }}.</p>
+              <p>Riferimenti: {{ sentNotes().join(', ') }}</p>
+            </div>
+          }
+        </form>
+      }
+    }
+  }
+}
