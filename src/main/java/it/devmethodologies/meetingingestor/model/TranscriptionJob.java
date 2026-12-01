@@ -1,6 +1,5 @@
 package it.devmethodologies.meetingingestor.model;
 
-import javax.crypto.spec.PSource;
 import java.time.Instant;
 import java.util.Objects;
 

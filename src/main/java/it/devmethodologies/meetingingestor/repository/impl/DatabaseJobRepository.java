@@ -35,4 +35,10 @@ public class DatabaseJobRepository implements JobRepository {
     public List<TranscriptionJob> findByStatus(JobStatus status){
         return transcripts.findByStatus(status).stream().map(TranscriptEntity::toJob).toList();
     }
+    @Override
+    public List<TranscriptionJob> findAllNewestFirst() {
+        return transcripts.findAllByOrderByCreatedAtDesc().stream()
+                .map(TranscriptEntity::toJob)
+                .toList();
+    }
 }

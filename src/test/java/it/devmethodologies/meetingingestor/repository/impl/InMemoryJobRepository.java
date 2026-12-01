@@ -4,10 +4,7 @@ import it.devmethodologies.meetingingestor.model.JobStatus;
 import it.devmethodologies.meetingingestor.model.TranscriptionJob;
 import it.devmethodologies.meetingingestor.repository.JobRepository;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class InMemoryJobRepository implements JobRepository {
@@ -28,6 +25,12 @@ public class InMemoryJobRepository implements JobRepository {
     public List<TranscriptionJob> findByStatus(JobStatus status) {
         return jobs.values().stream()
                 .filter(job -> job.status() == status)
+                .toList();
+    }
+    @Override
+    public List<TranscriptionJob> findAllNewestFirst() {
+        return jobs.values().stream()
+                .sorted(Comparator.comparing(TranscriptionJob::createdAt).reversed())
                 .toList();
     }
 }

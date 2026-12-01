@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,5 +106,8 @@ public class TranscriptionService {
             repository.save(job.failed("Server restarted during transcription"));
             log.warn("Job {} was interrupted by a restart and is marked failed", job.id());
         }
+    }
+    public List<TranscriptionJob> findAllJobs() {
+        return repository.findAllNewestFirst();
     }
 }

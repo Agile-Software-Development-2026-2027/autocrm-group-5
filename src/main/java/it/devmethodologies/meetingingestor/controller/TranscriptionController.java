@@ -1,6 +1,7 @@
 package it.devmethodologies.meetingingestor.controller;
 
 import it.devmethodologies.meetingingestor.model.JobStatus;
+import it.devmethodologies.meetingingestor.model.TranscriptChannel;
 import it.devmethodologies.meetingingestor.model.TranscriptionJob;
 import it.devmethodologies.meetingingestor.service.impl.TranscriptionService;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,11 +14,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-
+import java.time.Instant;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/transcriptions")
@@ -49,6 +47,15 @@ public class TranscriptionController {
         }
     }
 
+    // SCRUM-90: one item of the transcript list (keeps the domain record out of the API)
+    public record TranscriptListItem(String jobId, String title, TranscriptChannel source, JobStatus status,
+                                     String transcript, String errorMessage, Instant createdAt, Instant updatedAt) {
+        static TranscriptListItem from(TranscriptionJob job) {
+            return new TranscriptListItem(job.id(), job.title(), job.source(), job.status(),
+                    job.transcript(), job.errorMessage(), job.createdAt(), job.updatedAt());
+        }
+    }
+
     // SCRUM-56: receive a recording and start its transcription
     @PostMapping("/upload")
     public ResponseEntity<?> upload(@RequestParam(value = "file", required = false) MultipartFile file) {
@@ -66,10 +73,11 @@ public class TranscriptionController {
         String jobId = transcriptionService.submit(tempFile, null, file.getOriginalFilename());
         return ResponseEntity.accepted().body(Map.of("jobId", jobId, "status", JobStatus.PROCESSING));
     }
-
-
-
-
+    // SCRUM-90: list every stored transcript, newest first
+    @GetMapping
+    public ResponseEntity<List<TranscriptListItem>> list() {
+        return ResponseEntity.ok(transcriptionService.findAllJobs().stream().map(TranscriptListItem::from).toList());
+    }
     private boolean isFileAccepted(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             return false;
