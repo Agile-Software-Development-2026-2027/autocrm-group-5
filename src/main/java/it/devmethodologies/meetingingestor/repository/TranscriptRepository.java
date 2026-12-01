@@ -9,4 +9,5 @@ import java.util.List;
 public interface TranscriptRepository extends JpaRepository<TranscriptEntity, String> {
 
     List<TranscriptEntity> findByStatus(JobStatus status);
+    List<TranscriptEntity>findAllByOrderByCreatedAtDesc();
 }

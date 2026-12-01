@@ -27,9 +27,11 @@ class ExtractionRequestSerializer(serializers.Serializer):
     language = serializers.ChoiceField(
         choices=['it', 'en'],
         default='it',
+        required=False,
+        allow_null=True,
         error_messages={'invalid_choice': 'Language must be "it" or "en".'},
     )
-    meetingTitle = serializers.CharField(max_length=255, required=False, allow_null=True)
+    meetingTitle = serializers.CharField(max_length=255, required=False, allow_null=True, allow_blank=True)
     meetingDate = serializers.DateField(required=False, allow_null=True)
 
 

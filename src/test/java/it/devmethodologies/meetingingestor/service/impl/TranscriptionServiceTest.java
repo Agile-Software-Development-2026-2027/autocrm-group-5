@@ -1,6 +1,7 @@
 package it.devmethodologies.meetingingestor.service.impl;
 
 import it.devmethodologies.meetingingestor.model.JobStatus;
+import it.devmethodologies.meetingingestor.model.TranscriptChannel;
 import it.devmethodologies.meetingingestor.model.TranscriptionJob;
 import it.devmethodologies.meetingingestor.repository.impl.InMemoryJobRepository;
 import it.devmethodologies.meetingingestor.service.TranscriptionEngine;
@@ -10,6 +11,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -108,4 +111,23 @@ class TranscriptionServiceTest {
         }
         return fail("Job " + id + " did not finish (and clean up) within 2 seconds");
     }
+
+    // SCRUM-90: findAllJobs returns every stored job, newest first
+    @Test
+    void findAllJobsReturnsJobsNewestFirst() {
+        Instant older = Instant.parse("2026-11-30T10:00:00Z");
+        Instant newer = Instant.parse("2026-11-30T11:00:00Z");
+        repository.save(new TranscriptionJob("old", "Old meeting", TranscriptChannel.MANUAL,
+                JobStatus.DONE, "text", null, older, older));
+        repository.save(new TranscriptionJob("new", "New meeting", TranscriptChannel.FIREFLIES,
+                JobStatus.DONE, "text", null, newer, newer));
+        TranscriptionEngine engine = (file, language) -> "never called";
+        TranscriptionService service =
+                new TranscriptionService(repository, engine, Runnable::run, Duration.ofSeconds(5));
+
+        List<TranscriptionJob> jobs = service.findAllJobs();
+
+        assertEquals(List.of("new", "old"), jobs.stream().map(TranscriptionJob::id).toList());
+    }
+
 }

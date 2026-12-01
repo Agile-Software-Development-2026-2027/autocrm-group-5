@@ -10,10 +10,11 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
 @Import(DatabaseJobRepository.class)
@@ -55,6 +56,22 @@ class DatabaseJobRepositoryTest {
         assertEquals("Hello from the meeting", stored.transcript());
         assertEquals(List.of(stored), repository.findByStatus(JobStatus.DONE));
         assertTrue(repository.findByStatus(JobStatus.PROCESSING).isEmpty());
+    }
+    // SCRUM-90: the real H2 query returns newest first
+    @Test
+    void findAllNewestFirstSortsByCreatedAtDescending() {
+        Instant older = Instant.parse("2026-11-30T10:00:00Z");
+        Instant newer = Instant.parse("2026-11-30T11:00:00Z");
+        repository.save(new TranscriptionJob("old", "Old meeting", TranscriptChannel.MANUAL,
+                JobStatus.DONE, "text", null, older, older));
+        repository.save(new TranscriptionJob("new", "New meeting", TranscriptChannel.FIREFLIES,
+                JobStatus.DONE, "text", null, newer, newer));
+        entityManager.flush();
+        entityManager.clear();
+
+        List<TranscriptionJob> jobs = repository.findAllNewestFirst();
+
+        assertEquals(List.of("new", "old"), jobs.stream().map(TranscriptionJob::id).toList());
     }
 
 }

@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
-
+import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -136,5 +136,34 @@ class TranscriptionControllerTest {
                 .andExpect(jsonPath("$.error").value("Job ID not found."));
 
         verify(transcriptionService).findJob("unknown-id");
+    }
+
+    // SCRUM-90: the list endpoint returns 200 with the stored transcripts as a JSON array, in the service's order
+    @Test
+    void listReturnsStoredTranscriptsAsArray() throws Exception {
+        TranscriptionJob newest = TranscriptionJob.processing("job-2", "meeting2.wav").done("Second meeting");
+        TranscriptionJob oldest = TranscriptionJob.processing("job-1", "meeting.wav");
+        when(transcriptionService.findAllJobs()).thenReturn(List.of(newest, oldest));
+
+        mockMvc.perform(get("/api/transcriptions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].jobId").value("job-2"))
+                .andExpect(jsonPath("$[0].title").value("meeting2.wav"))
+                .andExpect(jsonPath("$[0].source").value("MANUAL"))
+                .andExpect(jsonPath("$[0].status").value("done"))
+                .andExpect(jsonPath("$[0].transcript").value("Second meeting"))
+                .andExpect(jsonPath("$[1].jobId").value("job-1"));
+    }
+    // SCRUM-90: with no transcripts stored, the list endpoint returns 200 with an empty array
+    @Test
+    void listReturnsEmptyArrayWhenNoTranscripts() throws Exception {
+        //the List.of() is empty list
+        when(transcriptionService.findAllJobs()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/transcriptions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
     }
 }
