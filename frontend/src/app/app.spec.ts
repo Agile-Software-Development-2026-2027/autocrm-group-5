@@ -45,11 +45,15 @@ describe('App', () => {
     expect(reviewLink.hasAttribute('aria-current')).toBe(false);
 
     listLink.click();
+    
+    const http = TestBed.inject(HttpTestingController);
+    const req = await vi.waitFor(() =>
+      http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/transcriptions')),
+    );
+    req.flush([]);
+
     await fixture.whenStable();
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController)
-      .expectOne((request) => request.method === 'GET' && request.url.endsWith('/transcriptions'))
-      .flush([]);
 
     expect(router.url).toBe('/transcriptions');
     expect(element.querySelector('main h1')?.textContent).toBe('Trascrizioni');
