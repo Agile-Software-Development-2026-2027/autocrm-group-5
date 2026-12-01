@@ -1,0 +1,41 @@
+:host {
+  --loading-accent-color: var(--color-brand-dark);
+  --loading-background-color: var(--color-brand-soft);
+
+  --loading-spinner-size: 16px;
+}
+
+.loading-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--loading-accent-color);
+  font-size: 0.9rem;
+}
+
+.loading-panel {
+  padding: 1rem;
+  border-radius: 10px;
+  background: var(--loading-background-color);
+}
+
+.loading-spinner {
+  width: var(--loading-spinner-size);
+  height: var(--loading-spinner-size);
+  flex-shrink: 0;
+  border: 2px solid color-mix(in srgb, var(--loading-accent-color), white 75%);
+  border-top-color: var(--loading-accent-color);
+  border-radius: 50%;
+  background: var(--loading-background-color);
+  animation: loading-spinner-rotation 900ms linear infinite;
+}
+
+.loading-message {
+  flex: 1;
+}
+
+@keyframes loading-spinner-rotation {
+  to {
+    transform: rotate(360deg);
+  }
+}

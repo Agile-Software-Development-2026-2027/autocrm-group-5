@@ -1,12 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranscriptReviewDemo } from './transcript-review-demo';
+import { API_BASE_URL } from '../../../core/config/api-base-url';
+import { InsightsApi } from '../data-access/insight-api';
 
 describe('TranscriptReviewDemo', () => {
   let fixture: ComponentFixture<TranscriptReviewDemo>;
   let element: HTMLElement;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [TranscriptReviewDemo] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [TranscriptReviewDemo],
+      providers: [InsightsApi, { provide: API_BASE_URL, useValue: '/api' }],
+    }).compileComponents();
     fixture = TestBed.createComponent(TranscriptReviewDemo);
     fixture.detectChanges();
     element = fixture.nativeElement;
