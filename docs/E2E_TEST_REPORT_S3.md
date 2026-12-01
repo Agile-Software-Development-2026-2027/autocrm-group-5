@@ -1,7 +1,7 @@
 # Sprint 3 End-to-End Integration Test Report (SCRUM-108 / SCRUM-109)
 
 - **Date:** 2026-12-01
-- **Environment:** Windows local environment — Angular (`:4200`), Spring Boot (`:8080`), WhisperX FastAPI (`:8000`), H2 file DB (`./data/autocrm`), ngrok
+- **Environment:** Windows local environment — Angular (`:4200`), Spring Boot (`:8080`), WhisperX FastAPI (`:8000`), H2 file DB (`./data/autocrm`), ngrok HTTPS tunnel.
 
 ## 1. Automated CI Checks
 All automated pipelines on `main` passed prior to manual E2E verification:
@@ -12,7 +12,9 @@ All automated pipelines on `main` passed prior to manual E2E verification:
 ## 2. Live Dual-Input E2E Smoke Test (Zero Manual API Calls)
 
 ### Step 1 — Automatic Fireflies Ingestion (SCRUM-24, SCRUM-8)
-
+- **Action:** Started a Google Meet session from the shared team account, admitted the Fireflies bot, and ended the call.
+- **Result:** Fireflies delivered a signed `meeting.transcribed` webhook via ngrok to `POST /api/webhooks/fireflies` (`200 OK`). Spring Boot fetched the transcript via GraphQL and persisted it in H2 (`source: FIREFLIES`, `status: DONE`).
+- **Evidence:** 
 
 ### Step 2 — Manual Audio Upload & Persistence (SCRUM-38, SCRUM-17)
 
