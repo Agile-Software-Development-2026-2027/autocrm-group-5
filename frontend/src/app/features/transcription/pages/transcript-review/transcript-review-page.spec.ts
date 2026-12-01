@@ -246,7 +246,7 @@ describe('TranscriptReviewPage', () => {
 
     function editAndWaitDebounce(text: string): void {
       edit(text);
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(1000);
       fixture.detectChanges();
     }
 
@@ -273,10 +273,7 @@ describe('TranscriptReviewPage', () => {
         setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
 
         expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
-        expect(insightsApi.processInsights).toHaveBeenCalledWith(
-          'job-53',
-          'Trascrizione ricevuta.',
-        );
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Trascrizione ricevuta.');
       });
 
       it('shows the loading state while the request is pending', () => {
@@ -356,7 +353,7 @@ describe('TranscriptReviewPage', () => {
         editAndWaitDebounce('Testo corretto.');
 
         expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('job-53', 'Testo corretto.');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo corretto.');
       });
 
       it('sends only the last text when the user types several times within the debounce window', () => {
@@ -365,16 +362,16 @@ describe('TranscriptReviewPage', () => {
         edit('Te');
         vi.advanceTimersByTime(200);
         edit('Testo finale.');
-        vi.advanceTimersByTime(500);
+        vi.advanceTimersByTime(1000);
 
         expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('job-53', 'Testo finale.');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo finale.');
       });
 
       it('sends the trimmed text', () => {
         editAndWaitDebounce('  Testo con spazi.  \n');
 
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('job-53', 'Testo con spazi.');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo con spazi.');
       });
 
       it('does not repeat the request when only whitespace changes', () => {

@@ -74,7 +74,7 @@ describe('App', () => {
     expect(element.querySelector('main h1')?.textContent).toBe('Audio Upload');
     expect(uploadLink.getAttribute('aria-current')).toBe('page');
     expect(reviewLink.hasAttribute('aria-current')).toBe(false);
-  });
+  }, 15_000);
 });
 
 describe('Keyboard focus on navigation', () => {

@@ -8,7 +8,7 @@ import { InsightsApi, insightsErrorMessage } from './insight-api';
 
 describe('InsightsApi', () => {
   const BASE_URL = 'http://backend.test';
-  const ENDPOINT = `${BASE_URL}/api/other/job-53`;
+  const ENDPOINT = `${BASE_URL}/extractions`;
 
   let api: InsightsApi;
   let httpMock: HttpTestingController;
@@ -22,7 +22,6 @@ describe('InsightsApi', () => {
       ],
     });
     api = TestBed.inject(InsightsApi);
-    api.USE_MOCK = false;
     httpMock = TestBed.inject(HttpTestingController);
   }
 
@@ -34,9 +33,24 @@ describe('InsightsApi', () => {
     return { next, error, complete, subscription };
   }
 
-  const backendInsights = (): Insight[] => [
-    { id: 'a', type: 'TASK', text: 'un task dal backend' },
-    { id: 'b', type: 'ACTION_POINT', text: 'un action point dal backend' },
+  const backendResponse = () => ({
+    actionPoints: [{ title: 'an action point from the backend', description: 'd' }],
+    tasks: [
+      {
+        title: 'a task from the backend',
+        description: 'd',
+        assignee: 'Mario',
+        dueDate: '2026-12-10',
+        priority: 'HIGH',
+      },
+    ],
+    language: 'en',
+    model: 'test',
+  });
+
+  const expectedInsights = (): Insight[] => [
+    { id: 'action-point-0', type: 'ACTION_POINT', text: 'an action point from the backend' },
+    { id: 'task-0', type: 'TASK', text: 'a task from the backend' },
   ];
 
   describe('processInsights', () => {
@@ -49,35 +63,35 @@ describe('InsightsApi', () => {
     });
 
     it('POSTs the text to the endpoint of the given transcription', () => {
-      api.processInsights('job-53', 'Testo della trascrizione.').subscribe();
+      api.processInsights('Testo della trascrizione.').subscribe();
 
       const request = httpMock.expectOne(ENDPOINT);
       expect(request.request.method).toBe('POST');
-      expect(request.request.body).toEqual({ text: 'Testo della trascrizione.' });
+      expect(request.request.body).toEqual({ transcript: 'Testo della trascrizione.' });
       request.flush([]);
     });
 
     it('sends the text untouched, without edit it', () => {
-      api.processInsights('job-53', '  testo con spazi  \n').subscribe();
+      api.processInsights('  testo con spazi  \n').subscribe();
 
       const request = httpMock.expectOne(ENDPOINT);
-      expect(request.request.body).toEqual({ text: '  testo con spazi  \n' });
+      expect(request.request.body).toEqual({ transcript: '  testo con spazi  \n' });
       request.flush([]);
     });
 
     it('emits the insights returned by the backend and completes', () => {
-      const result = collect(api.processInsights('job-53', 'Trascrizione.'));
+      const result = collect(api.processInsights('Trascrizione.'));
 
-      httpMock.expectOne(ENDPOINT).flush(backendInsights());
+      httpMock.expectOne(ENDPOINT).flush(backendResponse());
 
       expect(result.next).toHaveBeenCalledTimes(1);
-      expect(result.next).toHaveBeenCalledWith(backendInsights());
+      expect(result.next).toHaveBeenCalledWith(expectedInsights());
       expect(result.complete).toHaveBeenCalledTimes(1);
       expect(result.error).not.toHaveBeenCalled();
     });
 
     it('emits an empty list when the backend finds no insights', () => {
-      const result = collect(api.processInsights('job-53', 'Trascrizione.'));
+      const result = collect(api.processInsights('Trascrizione.'));
 
       httpMock.expectOne(ENDPOINT).flush([]);
 
@@ -85,13 +99,13 @@ describe('InsightsApi', () => {
     });
 
     it('does not send the request until it is subscribed to', () => {
-      api.processInsights('job-53', 'Trascrizione.');
+      api.processInsights('Trascrizione.');
 
       httpMock.expectNone(ENDPOINT);
     });
 
     it('cancels the HTTP request when the subscriber leaves', () => {
-      const result = collect(api.processInsights('job-53', 'Trascrizione.'));
+      const result = collect(api.processInsights('Trascrizione.'));
       const request = httpMock.expectOne(ENDPOINT);
 
       result.subscription.unsubscribe();
@@ -104,7 +118,7 @@ describe('InsightsApi', () => {
       { status: 500, statusText: 'Internal Server Error' },
       { status: 502, statusText: 'Bad Gateway' },
     ])('propagates an HTTP $status as an HttpErrorResponse', ({ status, statusText }) => {
-      const result = collect(api.processInsights('job-53', 'Trascrizione.'));
+      const result = collect(api.processInsights('Trascrizione.'));
 
       httpMock.expectOne(ENDPOINT).flush(null, { status, statusText });
 
@@ -116,7 +130,7 @@ describe('InsightsApi', () => {
     });
 
     it('propagates a network failure as an HttpErrorResponse with status 0', () => {
-      const result = collect(api.processInsights('job-53', 'Trascrizione.'));
+      const result = collect(api.processInsights('Trascrizione.'));
 
       httpMock.expectOne(ENDPOINT).error(new ProgressEvent('error'));
 
@@ -136,7 +150,7 @@ describe('InsightsApi', () => {
       (baseUrl) => {
         setup(baseUrl);
 
-        api.processInsights('job-53', 'Trascrizione.').subscribe();
+        api.processInsights('Trascrizione.').subscribe();
 
         httpMock.expectOne(ENDPOINT).flush([]);
       },
@@ -149,8 +163,12 @@ describe('insightsErrorMessage', () => {
 
   it.each([
     {
-      status: 404,
-      message: 'Action points e/o task non trovati per questa trascrizione.',
+      status: 400,
+      message: 'La trascrizione non è valida o è troppo lunga.',
+    },
+    {
+      status: 429,
+      message: 'Troppe richieste di estrazione, riprova tra poco.',
     },
     { status: 502, message: 'Il servizio non è disponibile.' },
     {
@@ -162,7 +180,7 @@ describe('insightsErrorMessage', () => {
   });
 
   it.each([
-    { label: 'HTTP 400', error: new HttpErrorResponse({ status: 400 }) },
+    { label: 'HTTP 400', error: new HttpErrorResponse({ status: 404 }) },
     { label: 'HTTP 401', error: new HttpErrorResponse({ status: 401 }) },
     { label: 'HTTP 500', error: new HttpErrorResponse({ status: 500 }) },
     { label: 'HTTP 503', error: new HttpErrorResponse({ status: 503 }) },

@@ -6,6 +6,15 @@ export interface Insight {
   text: string;
 }
 
+export interface InsightsResponse {
+  actionPoints: { title: string; description: string }[] | null;
+  tasks:
+    | { title: string; description: string; assignee: string; dueDate: string; priority: string }[]
+    | null;
+  language: string;
+  model: string;
+}
+
 export type InsightsState =
   | { status: 'idle' }
   | { status: 'loading' }

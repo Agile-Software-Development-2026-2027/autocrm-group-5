@@ -80,7 +80,7 @@ export class TranscriptReviewPage {
 
     this.textChanges$
       .pipe(
-        debounceTime(500),
+        debounceTime(1000),
         map((value) => {
           return {
             ...value,
@@ -108,7 +108,7 @@ export class TranscriptReviewPage {
     }
 
     this.insightsState.set({ status: 'loading' });
-    this.insightsSubscription = this.insightApi.processInsights(source.id, source.text).subscribe({
+    this.insightsSubscription = this.insightApi.processInsights(source.text).subscribe({
       next: (items) => this.insightsState.set({ status: 'success', items }),
       error: (err: HttpErrorResponse) =>
         this.insightsState.set({ status: 'error', message: insightsErrorMessage(err) }),
@@ -116,7 +116,6 @@ export class TranscriptReviewPage {
   }
 
   private onTranscriptReady(transcriptSource: TranscriptSource): void {
-    console.log('Testo arrivato:', transcriptSource.id, transcriptSource.text);
     this.loadInsights(transcriptSource);
   }
 
@@ -192,6 +191,5 @@ export class TranscriptReviewPage {
 
   private onDebouncedTextChange(transcriptSource: TranscriptSource): void {
     this.loadInsights(transcriptSource);
-    console.log(transcriptSource);
   }
 }
