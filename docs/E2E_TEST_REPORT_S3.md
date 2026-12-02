@@ -26,6 +26,10 @@ All automated pipelines on `main` passed prior to manual E2E verification:
 - **Result:** Two associated Notes (`associationTypeId: 214`) were created on the target Deal in HubSpot containing the reviewed transcripts.
 - **Evidence:** Target Deal ID: `550453671110` | Created Note IDs: `<555259094226>`, `<555139001559>`
 
+### Step 4 — AI Action-Points & Tasks Live Preview (`SCRUM-105`, `SCRUM-111`)
+- **Action:** Opened a stored transcript in `TranscriptReviewPage` and edited the text inside the editor.
+- **Result:** The `InsightsPreview` side panel displayed a loading spinner and rendered the structured `actionPoints` and `tasks` returned by `POST /api/extractions` (`gemini-3.5-flash-lite`). After modifying the transcript text and pausing for 1 second (1000 ms debounce), a single re-extraction request updated the preview panel without losing user edits.
+
 ## 3. Scope Notes & Deferred Items
 
 - **SCRUM-112 (HubSpot Action Points & Tasks Sync):** Scheduled for Sprint 4; `POST /api/hubspot/sync` gracefully falls back to syncing
