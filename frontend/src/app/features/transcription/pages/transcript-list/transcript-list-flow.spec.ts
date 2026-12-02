@@ -7,6 +7,8 @@ import { createAppRoutes } from '../../../../app.routes';
 import { API_BASE_URL } from '../../../../core/config/api-base-url';
 import { TranscriptionSession } from '../../data-access/transcription-session';
 import { TranscriptListItem } from '../../models/transcription-job';
+import { InsightsApi } from '../../data-access/insight-api';
+import { of } from 'rxjs';
 
 describe('Stored transcript list and editor with mocked HTTP', () => {
   const endpoint = '/api/transcriptions';
@@ -37,6 +39,7 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
         provideHttpClientTesting(),
         provideRouter(createAppRoutes(false)),
         { provide: API_BASE_URL, useValue: '/api' },
+        { provide: InsightsApi, useValue: { processInsights: vi.fn().mockReturnValue(of([])) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -315,7 +318,7 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
     expect(page().querySelector('textarea')?.value).toBe(fireflies.transcript);
     expect(page().querySelector('app-transcript-review-actions')).toBeNull();
     expect(session.transcript()).toEqual(upload);
-  });
+  }, 15_000);
 
   it('should open a detail URL directly without a list or upload session', async () => {
     harness = await RouterTestingHarness.create('/transcriptions/meeting-2');

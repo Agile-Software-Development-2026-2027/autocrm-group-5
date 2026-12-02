@@ -13,10 +13,7 @@
     <a routerLink="/audio-upload">Torna ad Audio Upload <span aria-hidden="true">→</span></a>
   </section>
 } @else {
-  <div
-    class="review-workspace"
-    [class.has-actions]="actionsEnabled() && transcriptId() !== null && draftText() !== null"
-  >
+  <div class="review-workspace">
     <section class="editor-column" aria-label="Testo della trascrizione">
       <app-transcript-editor
         [text]="draftText()"
@@ -27,15 +24,24 @@
       @if (isDirty()) {
         <p class="draft-note" role="status">Le modifiche sono conservate in questa pagina.</p>
       }
+
+      @if (actionsEnabled() && transcriptId() !== null && draftText() !== null) {
+        <aside aria-label="Approvazione e destinazione della nota">
+          <app-transcript-review-actions
+            [jobId]="transcriptId()!"
+            [text]="draftText()!"
+            (discarded)="onDiscarded($event)"
+          />
+        </aside>
+      }
     </section>
-    @if (actionsEnabled() && transcriptId() !== null && draftText() !== null) {
-      <aside class="decision-column" aria-label="Approvazione e destinazione della nota">
-        <app-transcript-review-actions
-          [jobId]="transcriptId()!"
-          [text]="draftText()!"
-          (discarded)="onDiscarded($event)"
-        />
-      </aside>
-    }
+
+    <section class="sticky-column" aria-label="Insights preview">
+      <app-insights-preview
+        [insights]="insights()"
+        [isLoading]="insightsLoading()"
+        [error]="insightsError()"
+      />
+    </section>
   </div>
 }

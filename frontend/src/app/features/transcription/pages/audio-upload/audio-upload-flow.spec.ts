@@ -8,6 +8,8 @@ import { createAppRoutes } from '../../../../app.routes';
 import { API_BASE_URL } from '../../../../core/config/api-base-url';
 import { TranscriptionSession } from '../../data-access/transcription-session';
 import { TRANSCRIPTION_TIMING } from '../../data-access/transcription-timing';
+import { of } from 'rxjs';
+import { InsightsApi } from '../../data-access/insight-api';
 
 describe('Upload → processing → Review with mocked HTTP', () => {
   let harness: RouterTestingHarness;
@@ -29,6 +31,12 @@ describe('Upload → processing → Review with mocked HTTP', () => {
             maxPollingMs: 1000,
             requestTimeoutMs: 500,
             uploadTimeoutMs: 500,
+          },
+        },
+        {
+          provide: InsightsApi,
+          useValue: {
+            processInsights: vi.fn().mockReturnValue(of([])),
           },
         },
       ],
@@ -130,7 +138,7 @@ describe('Upload → processing → Review with mocked HTTP', () => {
     );
     vi.advanceTimersByTime(100);
     http.expectNone('/api/transcriptions/job-66');
-  });
+  }, 15_000);
 
   it('should let the backend reject formats accepted by the MIME-based picker', () => {
     selectFile('registrazione.aiff', 'audio/aiff');

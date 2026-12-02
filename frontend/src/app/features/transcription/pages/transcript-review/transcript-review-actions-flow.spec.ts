@@ -10,6 +10,8 @@ import { API_BASE_URL } from '../../../../core/config/api-base-url';
 import { TranscriptApprovalApi } from '../../data-access/transcript-approval-api';
 import { TranscriptionSession } from '../../data-access/transcription-session';
 import { TranscriptReviewPage } from './transcript-review-page';
+import { InsightsApi } from '../../data-access/insight-api';
+import { of } from 'rxjs';
 
 describe('SCRUM-77 Review actions — mocked HTTP only', () => {
   const endpoint = '/api/hubspot/sync';
@@ -29,6 +31,12 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
         provideHttpClientTesting(),
         provideRouter(createAppRoutes(true)),
         { provide: API_BASE_URL, useValue: '/api' },
+        {
+          provide: InsightsApi,
+          useValue: {
+            processInsights: vi.fn().mockReturnValue(of([])),
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);

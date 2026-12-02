@@ -1,0 +1,65 @@
+<section class="insights-panel">
+  <header>
+    <div>
+      <h2 class="inline-icon-label">
+        <svg lucideSparkles aria-hidden="true"></svg>
+        Extracted Insights
+      </h2>
+      <small>Action points e task individuati nella trascrizione.</small>
+    </div>
+  </header>
+
+  @if (isLoading()) {
+    <div class="state">
+      <app-spinner
+        [addPanel]="true"
+        [fontSize]="'13px'"
+        [text]="'Aggiornamento degli insights...'"
+      />
+    </div>
+  }
+  @if (error()) {
+    <div class="state error" role="alert">
+      <div class="inline-icon-label">
+        <svg lucideOctagonX aria-hidden="true"></svg>
+        <strong>Errore</strong>
+      </div>
+
+      <small class="error-message">{{ error() }}</small>
+    </div>
+  }
+
+  <section class="group action-points">
+    <h3 class="inline-icon-label">
+      <svg lucideCircleCheck aria-hidden="true"></svg>
+      Action Points
+    </h3>
+
+    <div class="insights-list-scrollable">
+      @for (actionPoint of actionPoints; track actionPoint.id) {
+        <div class="inline-icon-label">
+          <svg lucideDot aria-hidden="true"></svg>
+          <small>{{ actionPoint.text }}</small>
+        </div>
+      } @empty {
+        <small>Nessun action point individuato.</small>
+      }
+    </div>
+  </section>
+  <section class="group task">
+    <h3 class="inline-icon-label">
+      <svg lucideListTodo aria-hidden="true"></svg>
+      Tasks
+    </h3>
+    <div class="insights-list-scrollable">
+      @for (task of tasks; track task.id) {
+        <div class="inline-icon-label">
+          <svg lucideDot aria-hidden="true"></svg>
+          <small>{{ task.text }}</small>
+        </div>
+      } @empty {
+        <small>Nessun task individuato.</small>
+      }
+    </div>
+  </section>
+</section>

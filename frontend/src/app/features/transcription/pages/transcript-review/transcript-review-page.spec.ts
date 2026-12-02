@@ -1,6 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TranscriptSource } from '../../models/transcript-source';
 import { TranscriptReviewPage } from './transcript-review-page';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { API_BASE_URL } from '../../../../core/config/api-base-url';
+import { of, Subject } from 'rxjs';
+import { Insight } from '../../models/insight';
+import { InsightsApi } from '../../data-access/insight-api';
+import { InsightsPreview } from '../../components/insights-preview/insights-preview';
+import { Mocked } from 'vitest';
 
 describe('TranscriptReviewPage', () => {
   let fixture: ComponentFixture<TranscriptReviewPage>;
@@ -9,6 +18,12 @@ describe('TranscriptReviewPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TranscriptReviewPage],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+        { provide: InsightsApi, useValue: { processInsights: vi.fn().mockReturnValue(of([])) } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TranscriptReviewPage);
@@ -185,5 +200,252 @@ describe('TranscriptReviewPage', () => {
 
     expect(textarea().value).toBe('Nuovo testo dalla sorgente.');
     expect(fixture.componentInstance.isDirty()).toBe(false);
+  });
+
+  describe('Insights section', () => {
+    let insightsApiResponses: Subject<Insight[]>[];
+    let insightsApi: Mocked<InsightsApi>;
+
+    const actionPoint = (): Insight => ({
+      id: 'id-action-point',
+      type: 'ACTION_POINT',
+      text: 'this is an action point',
+    });
+    const task = (): Insight => ({ id: 'id-task', type: 'TASK', text: 'this is a task' });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      insightsApiResponses = [];
+      insightsApi = TestBed.inject(InsightsApi) as Mocked<InsightsApi>;
+
+      insightsApi.processInsights.mockImplementation(() => {
+        const response = new Subject<Insight[]>();
+        insightsApiResponses.push(response);
+        return response;
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function insightsPreview(): InsightsPreview {
+      return fixture.debugElement.query(By.directive(InsightsPreview)).componentInstance;
+    }
+
+    function respond(index: number, insights: Insight[]): void {
+      insightsApiResponses[index].next(insights);
+      insightsApiResponses[index].complete();
+      fixture.detectChanges();
+    }
+
+    function fail(index: number): void {
+      insightsApiResponses[index].error(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+    }
+
+    function editAndWaitDebounce(text: string): void {
+      edit(text);
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+    }
+
+    describe('when the transcript arrives', () => {
+      it('if the transcript is empty, the call to the backend to extract the insights is not made', () => {
+        setTranscript({ id: 'job-53', text: '' });
+
+        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+      });
+
+      it('does not call the backend when the transcript is whitespace only', () => {
+        setTranscript({ id: 'job-53', text: '   \n  ' });
+
+        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+      });
+
+      it('does not call the backend when there is no transcript', () => {
+        setTranscript(null);
+
+        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+      });
+
+      it('requests the insights with the transcript id and text', () => {
+        setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
+
+        expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Trascrizione ricevuta.');
+      });
+
+      it('shows the loading state while the request is pending', () => {
+        setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
+
+        expect(insightsPreview().isLoading()).toBe(true);
+        expect(insightsPreview().insights()).toEqual([]);
+        expect(insightsPreview().error()).toBeNull();
+      });
+
+      it('passes the returned insights to the preview', () => {
+        setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
+
+        respond(0, [actionPoint(), task()]);
+
+        expect(insightsPreview().isLoading()).toBe(false);
+        expect(insightsPreview().insights()).toEqual([actionPoint(), task()]);
+        expect(insightsPreview().error()).toBeNull();
+      });
+
+      it('shows no insights when the backend returns an empty list', () => {
+        setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
+
+        respond(0, []);
+
+        expect(insightsPreview().isLoading()).toBe(false);
+        expect(insightsPreview().insights()).toEqual([]);
+        expect(insightsPreview().error()).toBeNull();
+      });
+
+      it('shows an error when the backend call fails', () => {
+        setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
+
+        fail(0);
+
+        expect(insightsPreview().isLoading()).toBe(false);
+        expect(insightsPreview().insights()).toEqual([]);
+        expect(insightsPreview().error()).toEqual(expect.any(String));
+      });
+
+      it('does not touch the draft when the insights call fails', () => {
+        setTranscript({ id: 'job-53', text: 'Testo originale.' });
+
+        fail(0);
+
+        expect(textarea().value).toBe('Testo originale.');
+        expect(fixture.componentInstance.draftText()).toBe('Testo originale.');
+      });
+
+      it('recovers from an error when a new transcript is supplied', () => {
+        setTranscript({ id: 'job-53', text: 'Prima trascrizione.' });
+        fail(0);
+
+        setTranscript({ id: 'job-66', text: 'Seconda trascrizione.' });
+        respond(1, [task()]);
+
+        expect(insightsPreview().error()).toBeNull();
+        expect(insightsPreview().insights()).toEqual([task()]);
+      });
+    });
+
+    describe('when the user edits the text', () => {
+      beforeEach(() => {
+        setTranscript({ id: 'job-53', text: 'Testo originale.' });
+        respond(0, [actionPoint()]);
+        insightsApi.processInsights.mockClear();
+      });
+
+      it('does not call the backend before the debounce has elapsed', () => {
+        edit('Testo corretto.');
+        vi.advanceTimersByTime(499);
+
+        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+      });
+
+      it('requests new insights after the debounce with the corrected text', () => {
+        editAndWaitDebounce('Testo corretto.');
+
+        expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo corretto.');
+      });
+
+      it('sends only the last text when the user types several times within the debounce window', () => {
+        edit('T');
+        vi.advanceTimersByTime(200);
+        edit('Te');
+        vi.advanceTimersByTime(200);
+        edit('Testo finale.');
+        vi.advanceTimersByTime(1000);
+
+        expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo finale.');
+      });
+
+      it('sends the trimmed text', () => {
+        editAndWaitDebounce('  Testo con spazi.  \n');
+
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo con spazi.');
+      });
+
+      it('does not repeat the request when only whitespace changes', () => {
+        editAndWaitDebounce('Testo corretto.');
+        editAndWaitDebounce('Testo corretto.   ');
+
+        expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
+      });
+
+      it('shows the loading state while the new request is pending, hiding the old insights', () => {
+        editAndWaitDebounce('Testo corretto.');
+
+        expect(insightsPreview().isLoading()).toBe(true);
+        expect(insightsPreview().insights()).toEqual([]);
+      });
+
+      it('replaces the old insights with the new ones', () => {
+        editAndWaitDebounce('Testo corretto.');
+
+        respond(1, [task()]);
+
+        expect(insightsPreview().insights()).toEqual([task()]);
+      });
+
+      it('does not call the backend and clears the insights when the text is emptied', () => {
+        editAndWaitDebounce('');
+
+        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+        expect(insightsPreview().insights()).toEqual([]);
+        expect(insightsPreview().isLoading()).toBe(false);
+      });
+
+      it('ignores a stale response when a newer request has been made', () => {
+        // indici: 0 = caricamento iniziale, 1 = seconda versione, 2 = terza versione
+        editAndWaitDebounce('Seconda versione.');
+        editAndWaitDebounce('Terza versione.');
+
+        respond(2, [task()]);
+        respond(1, [actionPoint()]); // arriva in ritardo, la sottoscrizione è già chiusa
+
+        expect(insightsPreview().insights()).toEqual([task()]);
+      });
+    });
+
+    describe('request lifecycle', () => {
+      it('cancels the pending request when a newer one starts', () => {
+        setTranscript({ id: 'job-53', text: 'Testo originale.' });
+        expect(insightsApiResponses[0].observed).toBe(true);
+
+        editAndWaitDebounce('Testo corretto.');
+
+        expect(insightsApiResponses[0].observed).toBe(false);
+        expect(insightsApiResponses[1].observed).toBe(true);
+      });
+
+      it('unsubscribes from the pending request when the page is destroyed', () => {
+        setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
+        expect(insightsApiResponses[0].observed).toBe(true);
+
+        fixture.destroy();
+
+        expect(insightsApiResponses[0].observed).toBe(false);
+      });
+
+      it('does not request insights after the page is destroyed', () => {
+        setTranscript({ id: 'job-53', text: 'Testo originale.' });
+        edit('Testo corretto.');
+        insightsApi.processInsights.mockClear();
+
+        fixture.destroy();
+        vi.advanceTimersByTime(500);
+
+        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+      });
+    });
   });
 });
