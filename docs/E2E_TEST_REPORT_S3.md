@@ -44,4 +44,3 @@ All automated pipelines and local test suites passed prior to final E2E verifica
 - **SCRUM-112 (HubSpot Action Points & Tasks Sync):** Scheduled for Sprint 4; `POST /api/hubspot/sync` gracefully falls back to syncing
 transcript Notes without blocking the user.
 - **`SCRUM-121` (Frontend Test Cleanup):** Replace the `@lucide/angular` barrel import in `insights-preview.ts` with direct icon imports to speed up Vitest `TestBed` initialization on Windows.
-
