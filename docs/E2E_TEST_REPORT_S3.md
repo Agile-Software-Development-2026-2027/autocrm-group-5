@@ -14,11 +14,17 @@ All automated pipelines on `main` passed prior to manual E2E verification:
 ### Step 1 — Automatic Fireflies Ingestion (SCRUM-24, SCRUM-8)
 - **Action:** Started a Google Meet session from the shared team account, admitted the Fireflies bot, and ended the call.
 - **Result:** Fireflies delivered a signed `meeting.transcribed` webhook via ngrok to `POST /api/webhooks/fireflies` (`200 OK`). Spring Boot fetched the transcript via GraphQL and persisted it in H2 (`source: FIREFLIES`, `status: DONE`).
-- **Evidence:** 
+- **Evidence:** Meeting Title: `<svr-utuv-giy>`
 
 ### Step 2 — Manual Audio Upload & Persistence (SCRUM-38, SCRUM-17)
+- **Action:** Uploaded `<sprint3_test.m4a>` via the Angular frontend (`POST /api/transcriptions/upload`).
+- **Result:** WhisperX transcribed the audio asynchronously; the transcript was saved in H2 (`source: MANUAL`, `status: DONE`). Restarted Spring Boot (`:8080`) and refreshed the browser: both `FIREFLIES` and `MANUAL` transcripts persisted in the Unified Inbox (`GET /api/transcriptions`).
+- **Evidence:** Job ID: `<>`
 
 ### Step 3 — Transcript Review & Multi-Transcript HubSpot Deal Sync (SCRUM-98, SCRUM-100)
+- **Action:** Opened and edited the transcript text in the Angular review editor, selected both stored transcripts (`FIREFLIES` + `MANUAL`), picked Deal `Testing-test` (`550453671110`) from the HubSpot dropdown (`GET /api/hubspot/deals`), and triggered sync (`POST /api/hubspot/sync`).
+- **Result:** Two associated Notes (`associationTypeId: 214`) were created on the target Deal in HubSpot containing the reviewed transcripts.
+- **Evidence:** Target Deal ID: `550453671110` | Created Note IDs: `<555259094226>`, `<555139001559>`
 
 ## 3. Scope Notes & Deferred Items
 
