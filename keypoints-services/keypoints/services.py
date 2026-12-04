@@ -25,6 +25,17 @@ def _call_llm(transcript, language, meeting_title, meeting_date):
         f"Write all titles and descriptions in this language: {language}.\n"
         f"Meeting title: {meeting_title}. Meeting date: {meeting_date} (use it to turn "
         "relative dates like 'next Friday' into an absolute YYYY-MM-DD).\n"
+        f"Treat auto as “detect the transcript's dominant spoken language”; " 
+        "honor explicit codes such as 'it' and 'en'.\n"
+        f"Write extracted text values in natural, clear language matching "
+        "the detected or requested language. \n"
+        f"Preserve commonly used technical terms and proper nouns, such as "
+        "names of people, companies, products, services, business terms, "
+        "acronyms, computer science or technology terms.\n"
+        f"Do not invent any data nor add any extra text, explanations, or commentary: "
+        "if the transcript does not say a value, return null;\n"
+        f"Keep all JSON keys in English.\n"
+        f"Include detectedLanguage as a two-letter ISO 639-1 code.\n"
         "Answer ONLY with a JSON object of this exact shape:\n"
         '{\n'
         '  "actionPoints": [{"title": "string", "description": "string or null"}],\n'
