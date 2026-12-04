@@ -137,6 +137,9 @@ class ExtractionLlmTests(APITestCase):
         self.assertEqual(body['actionPoints'][0]['title'], 'Sconto 10% confermato')
         self.assertEqual(body['language'], 'it')
         self.assertEqual(body['model'], settings.LLM_MODEL)
+        prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs['messages'][0]['content']
+        self.assertIn('Requested language mode: it', prompt)
+        self.assertIn('Keep all JSON keys strictly in English', prompt)
 
     def test_empty_result_is_a_success(self, mock_openai):
         mock_openai.return_value = _llm_answer(json.dumps({'actionPoints': [], 'tasks': []}))
@@ -156,6 +159,41 @@ class ExtractionLlmTests(APITestCase):
         self.assertEqual(response.json()['language'], 'it')
         prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs['messages'][0]['content']
         self.assertIn("Requested language mode: auto", prompt)
+
+    def test_omitted_language_defaults_to_auto(self, mock_openai):
+        mock_openai.return_value = _llm_answer(json.dumps(VALID_RESULT))
+        response = self._post({'transcript': 'Marco: preparo il contratto.'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()['language'], 'it')
+        prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs['messages'][0]['content']
+        self.assertIn("Requested language mode: auto", prompt)
+
+    def test_itanglese_transcript_returns_italian_task_and_reports_italian(self, mock_openai):
+        # Stub the model output: the test checks our prompt/response contract, not live model fluency.
+        italian_result = {
+            'actionPoints': [],
+            'tasks': [{
+                'title': 'Correggere il webhook di Fireflies e inviare la PR per il deal entro venerdì',
+                'description': 'Verificare il flusso di sincronizzazione.',
+                'assignee': None,
+                'dueDate': '2026-11-27',
+                'priority': None,
+            }],
+            'detectedLanguage': 'it',
+        }
+        mock_openai.return_value = _llm_answer(json.dumps(italian_result))
+        response = self._post({
+            'transcript': 'Guys, we need to fix the Fireflies webhook and submit the PR for the deal by Friday',
+            'language': 'auto',
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assertEqual(body['language'], 'it')
+        self.assertIn('Correggere il webhook di Fireflies', body['tasks'][0]['title'])
+        self.assertIn('sincronizzazione', body['tasks'][0]['description'])
+        prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs['messages'][0]['content']
+        self.assertIn('Requested language mode: auto', prompt)
+        self.assertIn('Keep all JSON keys strictly in English', prompt)
 
     def test_explicit_english_returns_detected_language_in_existing_field(self, mock_openai):
         english_result = {
