@@ -2,7 +2,7 @@
   <header>
     <div>
       <h2 class="inline-icon-label">
-        <svg lucideSparkles aria-hidden="true"></svg>
+        <ng-icon name="lucideSparkles" size="28" aria-hidden="true" />
         Extracted Insights
       </h2>
       <small>Action points e task individuati nella trascrizione.</small>
@@ -21,7 +21,7 @@
   @if (error()) {
     <div class="state error" role="alert">
       <div class="inline-icon-label">
-        <svg lucideOctagonX aria-hidden="true"></svg>
+        <ng-icon name="lucideOctagonX" size="22" aria-hidden="true" />
         <strong>Errore</strong>
       </div>
 
@@ -31,14 +31,14 @@
 
   <section class="group action-points">
     <h3 class="inline-icon-label">
-      <svg lucideCircleCheck aria-hidden="true"></svg>
+      <ng-icon name="lucidePin" size="22" aria-hidden="true" />
       Action Points
     </h3>
 
     <div class="insights-list-scrollable">
       @for (actionPoint of actionPoints; track actionPoint.id) {
         <div class="inline-icon-label">
-          <svg lucideDot aria-hidden="true"></svg>
+          <ng-icon name="lucideDot" size="24" aria-hidden="true" />
           <small>{{ actionPoint.text }}</small>
         </div>
       } @empty {
@@ -46,15 +46,16 @@
       }
     </div>
   </section>
+
   <section class="group task">
     <h3 class="inline-icon-label">
-      <svg lucideListTodo aria-hidden="true"></svg>
+      <ng-icon name="lucideListTodo" size="24" aria-hidden="true" />
       Tasks
     </h3>
     <div class="insights-list-scrollable">
       @for (task of tasks; track task.id) {
         <div class="inline-icon-label">
-          <svg lucideDot aria-hidden="true"></svg>
+          <ng-icon name="lucideDot" size="24" aria-hidden="true" />
           <small>{{ task.text }}</small>
         </div>
       } @empty {
