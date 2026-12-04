@@ -25,7 +25,7 @@ class TranscriptListSerializer(serializers.ModelSerializer):
 class ExtractionRequestSerializer(serializers.Serializer):
     transcript = serializers.CharField(max_length=200_000)
     language = serializers.ChoiceField(
-        choices=['auto'],
+        choices=['auto', 'it', 'en'],
         default='auto',
         required=False,
         allow_null=True,
@@ -52,3 +52,9 @@ class ExtractionResultSerializer(serializers.Serializer):
     """Schema of the LLM output (SCRUM-110): the service never returns raw LLM output."""
     actionPoints = ActionPointSerializer(many=True)
     tasks = TaskSerializer(many=True)
+    detectedLanguage = serializers.RegexField(
+    regex=r'^[a-z]{2}$',
+    required=False,
+    allow_null=True,
+    default=None,
+)
