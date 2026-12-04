@@ -195,6 +195,14 @@ class ExtractionLlmTests(APITestCase):
         self.assertIn('Requested language mode: auto', prompt)
         self.assertIn('Keep all JSON keys strictly in English', prompt)
 
+    def test_missing_detected_language_falls_back_to_italian(self, mock_openai):
+        # The LLM field is optional so a provider omission must still honor the API fallback.
+        result_without_language = {'actionPoints': [], 'tasks': []}
+        mock_openai.return_value = _llm_answer(json.dumps(result_without_language))
+        response = self._post({'transcript': 'Marco: preparo il contratto.', 'language': 'auto'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()['language'], 'it')
+
     def test_explicit_english_returns_detected_language_in_existing_field(self, mock_openai):
         english_result = {
             'actionPoints': [],
