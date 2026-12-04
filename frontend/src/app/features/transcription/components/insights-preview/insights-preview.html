@@ -1,7 +1,7 @@
 <section class="insights-panel">
   <header>
     <div>
-      <h2 class="inline-icon-label">
+      <h2 class="inline-icon-label icon-center">
         <ng-icon name="lucideSparkles" size="28" aria-hidden="true" />
         Extracted Insights
       </h2>
@@ -20,24 +20,23 @@
   }
   @if (error()) {
     <div class="state error" role="alert">
-      <div class="inline-icon-label">
+      <div class="inline-icon-label icon-center">
         <ng-icon name="lucideOctagonX" size="22" aria-hidden="true" />
         <strong>Errore</strong>
       </div>
-
-      <small class="error-message">{{ error() }}</small>
+      <small>{{ error() }}</small>
     </div>
   }
 
   <section class="group action-points">
-    <h3 class="inline-icon-label">
+    <h3 class="inline-icon-label icon-center">
       <ng-icon name="lucidePin" size="22" aria-hidden="true" />
       Action Points
     </h3>
 
     <div class="insights-list-scrollable">
       @for (actionPoint of actionPoints; track actionPoint.id) {
-        <div class="inline-icon-label">
+        <div class="inline-icon-label icon-top">
           <ng-icon name="lucideDot" size="24" aria-hidden="true" />
           <small>{{ actionPoint.text }}</small>
         </div>
@@ -48,13 +47,13 @@
   </section>
 
   <section class="group task">
-    <h3 class="inline-icon-label">
+    <h3 class="inline-icon-label icon-center">
       <ng-icon name="lucideListTodo" size="24" aria-hidden="true" />
       Tasks
     </h3>
     <div class="insights-list-scrollable">
       @for (task of tasks; track task.id) {
-        <div class="inline-icon-label">
+        <div class="inline-icon-label icon-top">
           <ng-icon name="lucideDot" size="24" aria-hidden="true" />
           <small>{{ task.text }}</small>
         </div>
