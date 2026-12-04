@@ -1,17 +1,28 @@
 import { Component, input, InputSignal } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+
 import {
-  LucideCircleCheck,
-  LucideListTodo,
-  LucideDot,
-  LucideSparkles,
-  LucideOctagonX,
-} from '@lucide/angular';
+  lucideSparkles,
+  lucideDot,
+  lucideListTodo,
+  lucidePin,
+  lucideOctagonX,
+} from '@ng-icons/lucide';
 
 import { Insight } from '../../models/insight';
 import { Spinner } from '../../../../shared/spinner/spinner';
 
 @Component({
-  imports: [LucideCircleCheck, LucideListTodo, LucideDot, LucideSparkles, LucideOctagonX, Spinner],
+  imports: [NgIcon, Spinner],
+  providers: [
+    provideIcons({
+      lucideSparkles,
+      lucideDot,
+      lucideListTodo,
+      lucidePin,
+      lucideOctagonX,
+    }),
+  ],
   selector: 'app-insights-preview',
   styleUrl: './insights-preview.css',
   templateUrl: './insights-preview.html',
