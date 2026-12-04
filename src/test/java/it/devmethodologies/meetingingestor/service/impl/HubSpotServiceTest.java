@@ -296,6 +296,30 @@ class HubSpotServiceTest {
     }
 
     @Test
+    void missingOptionalTaskFieldsUseSafeDefaultsAndSubjectIsLimitedTo255Characters() {
+        java.time.Instant fixedNow = java.time.Instant.parse("2026-12-04T10:00:00Z");
+        HubSpotTaskMapper mapper = new HubSpotTaskMapper(
+                java.time.Clock.fixed(fixedNow, java.time.ZoneOffset.UTC));
+
+        Map<String, Object> payload = mapper.mapToHubSpotTasks(
+                List.of(Map.of("title", "x".repeat(300))), null, "deal-42", null).get(0);
+
+        Map<String, Object> properties = asMap(payload.get("properties"));
+        assertEquals(255, properties.get("hs_task_subject").toString().length());
+        assertEquals("", properties.get("hs_task_body"));
+        assertEquals(fixedNow.plusSeconds(24 * 60 * 60).toEpochMilli(),
+                ((Number) properties.get("hs_timestamp")).longValue());
+        assertEquals("NOT_STARTED", properties.get("hs_task_status"));
+        assertEquals("MEDIUM", properties.get("hs_task_priority"));
+        assertEquals("TODO", properties.get("hs_task_type"));
+        Map<String, Object> association = asMap(asList(payload.get("associations")).get(0));
+        assertEquals("deal-42", asMap(association.get("to")).get("id"));
+        Map<String, Object> type = asMap(asList(association.get("types")).get(0));
+        assertEquals("HUBSPOT_DEFINED", type.get("associationCategory"));
+        assertEquals(216, ((Number) type.get("associationTypeId")).intValue());
+    }
+
+    @Test
     void taskApiFailureDoesNotPreventTheTranscriptNoteFromBeingCreated() {
         stubSearch(List.of(Map.of("id", "deal-42")));
         stubNoteCreation();

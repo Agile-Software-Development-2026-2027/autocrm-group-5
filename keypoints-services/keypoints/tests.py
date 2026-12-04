@@ -206,7 +206,7 @@ class ExtractionLlmTests(APITestCase):
     def test_explicit_english_returns_detected_language_in_existing_field(self, mock_openai):
         english_result = {
             'actionPoints': [],
-            'tasks': [{'title': 'Send the proposal', 'description': None, 'assignee': None,
+            'tasks': [{'title': 'Send the proposal', 'description': 'Email the proposal to the client.', 'assignee': None,
                        'dueDate': None, 'priority': None}],
             'detectedLanguage': 'en',
         }
@@ -214,6 +214,8 @@ class ExtractionLlmTests(APITestCase):
         response = self._post({'transcript': 'Send the proposal.', 'language': 'en'})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()['language'], 'en')
+        self.assertEqual(response.json()['tasks'][0]['title'], 'Send the proposal')
+        self.assertEqual(response.json()['tasks'][0]['description'], 'Email the proposal to the client.')
         self.assertEqual(set(response.json()), {'actionPoints', 'tasks', 'language', 'model'})
 
     def test_rate_limit_returns_429_with_retry_after(self, mock_openai):
