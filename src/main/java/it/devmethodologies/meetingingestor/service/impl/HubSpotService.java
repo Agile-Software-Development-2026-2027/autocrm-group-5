@@ -12,6 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -32,11 +34,14 @@ public class HubSpotService {
 
     private static final String HUBSPOT_BASE_URL = "https://api.hubapi.com/crm/v3/objects";
     private static final int NOTE_TO_DEAL_ASSOCIATION_TYPE_ID = 214;
+    private static final String TASKS_URL = HUBSPOT_BASE_URL + "/tasks";
+    private static final Logger log = LoggerFactory.getLogger(HubSpotService.class);
     private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
             new ParameterizedTypeReference<>() {};
 
     private final RestTemplate restTemplate;
     private final String hubspotToken;
+    private final HubSpotTaskMapper taskMapper = new HubSpotTaskMapper();
 
     // SCRUM-101: in-memory cache for the deals list
     private volatile List<HubSpotDeal> cachedDeals = null;
@@ -61,8 +66,13 @@ public class HubSpotService {
     public record TranscriptSyncItem(
             String text,
             List<Map<String, Object>> actionPoints,
-            List<Map<String, Object>> tasks
-    ) {}
+            List<Map<String, Object>> tasks,
+            String meetingTitle
+    ) {
+        public TranscriptSyncItem(String text, List<Map<String, Object>> actionPoints, List<Map<String, Object>> tasks) {
+            this(text, actionPoints, tasks, null);
+        }
+    }
 
     /** SCRUM-101: Result of syncing one or multiple transcripts to a target deal. */
     public record MultiSyncResult(String dealId, List<String> noteIds) {}
@@ -141,8 +151,26 @@ public class HubSpotService {
             }
             String noteId = createAndAssociateNote(dealId, noteBody);
             noteIds.add(noteId);
+            // Notes are the primary record. A failed task must not undo the Note or stop later items.
+            createTasksBestEffort(dealId, item);
         }
         return new MultiSyncResult(dealId, noteIds);
+    }
+
+    private void createTasksBestEffort(String dealId, TranscriptSyncItem item) {
+        if (item == null) return;
+        for (Map<String, Object> taskPayload : taskMapper.mapToHubSpotTasks(
+                item.actionPoints(), item.tasks(), dealId, item.meetingTitle())) {
+            try {
+                ResponseEntity<Map<String, Object>> response = post(TASKS_URL, taskPayload, "creating a task");
+                if (response.getBody() == null || response.getBody().get("id") == null) {
+                    throw new IllegalStateException("HubSpot did not return an id for the created task.");
+                }
+            } catch (RuntimeException e) {
+                log.warn("Could not create a HubSpot task for deal {}; the transcript Note was created: {}",
+                        dealId, e.getMessage());
+            }
+        }
     }
 
     /**
