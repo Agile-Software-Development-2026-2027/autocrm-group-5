@@ -53,8 +53,8 @@ class ExtractionResultSerializer(serializers.Serializer):
     actionPoints = ActionPointSerializer(many=True)
     tasks = TaskSerializer(many=True)
     detectedLanguage = serializers.RegexField(
-    regex=r'^[a-z]{2}$',
-    required=False,
-    allow_null=True,
-    default=None,
-)
+        regex=r'^[a-z]{2}$',
+        required=False,
+        allow_null=True,
+        default=None,
+    )

@@ -22,26 +22,28 @@ def _call_llm(transcript, language, meeting_title, meeting_date):
 
     system_prompt = (
         "You extract action points and tasks from a meeting transcript.\n"
-        f"Write all titles and descriptions in this language: {language}.\n"
+        f"Requested language mode: {language}. For 'auto', detect the transcript's dominant spoken language; "
+        "for an explicit language code, use that language.\n"
         f"Meeting title: {meeting_title}. Meeting date: {meeting_date} (use it to turn "
         "relative dates like 'next Friday' into an absolute YYYY-MM-DD).\n"
         f"Treat auto as “detect the transcript's dominant spoken language”; " 
         "honor explicit codes such as 'it' and 'en'.\n"
-        f"Write extracted text values in natural, clear language matching "
-        "the detected or requested language. \n"
+        "Write all extracted titles and descriptions in natural, clear language matching the detected or requested language. "
+        "Do not mix languages.\n"
         f"Preserve commonly used technical terms and proper nouns, such as "
         "names of people, companies, products, services, business terms, "
         "acronyms, computer science or technology terms.\n"
         f"Do not invent any data nor add any extra text, explanations, or commentary: "
         "if the transcript does not say a value, return null;\n"
-        f"Keep all JSON keys in English.\n"
+        "Extract only clear, actionable, non-duplicate items; omit small talk. Keep all JSON keys strictly in English.\n"
         f"Include detectedLanguage as a two-letter ISO 639-1 code.\n"
         "Answer ONLY with a JSON object of this exact shape:\n"
         '{\n'
         '  "actionPoints": [{"title": "string", "description": "string or null"}],\n'
         '  "tasks": [{"title": "string", "description": "string or null", '
         '"assignee": "string or null", "dueDate": "YYYY-MM-DD or null", '
-        '"priority": "LOW | MEDIUM | HIGH or null"}]\n'
+        '"priority": "LOW | MEDIUM | HIGH or null"}],\n'
+        '  "detectedLanguage": "it"\n'
         '}\n'
         "Use null when the transcript does not say a value. Never invent data. "
         "If there is nothing to extract, return empty arrays."
@@ -86,6 +88,11 @@ def extract_action_items(transcript, language, meeting_title, meeting_date):
             logger.warning('LLM output is not valid JSON (attempt %d)', attempt)
             continue
         if serializer.is_valid():
-            return {**serializer.data, 'language': language, 'model': settings.LLM_MODEL}
+            return {
+                'actionPoints': serializer.data['actionPoints'],
+                'tasks': serializer.data['tasks'],
+                'language': serializer.validated_data.get('detectedLanguage') or 'it',
+                'model': settings.LLM_MODEL,
+            }
         logger.warning('LLM output does not match the schema (attempt %d)', attempt)
     raise LlmInvalidOutput()
