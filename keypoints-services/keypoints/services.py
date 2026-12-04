@@ -26,8 +26,6 @@ def _call_llm(transcript, language, meeting_title, meeting_date):
         "for an explicit language code, use that language.\n"
         f"Meeting title: {meeting_title}. Meeting date: {meeting_date} (use it to turn "
         "relative dates like 'next Friday' into an absolute YYYY-MM-DD).\n"
-        f"Treat auto as “detect the transcript's dominant spoken language”; " 
-        "honor explicit codes such as 'it' and 'en'.\n"
         "Write all extracted titles and descriptions in natural, clear language matching the detected or requested language. "
         "Do not mix languages.\n"
         f"Preserve commonly used technical terms and proper nouns, such as "
@@ -88,6 +86,7 @@ def extract_action_items(transcript, language, meeting_title, meeting_date):
             logger.warning('LLM output is not valid JSON (attempt %d)', attempt)
             continue
         if serializer.is_valid():
+            # Keep the public API's existing `language` field; detectedLanguage is internal to the LLM schema.
             return {
                 'actionPoints': serializer.data['actionPoints'],
                 'tasks': serializer.data['tasks'],
