@@ -14,6 +14,7 @@ VALID_RESULT = {
     'actionPoints': [{'title': 'Sconto 10% confermato', 'description': None}],
     'tasks': [{'title': 'Preparare contratto', 'description': None,
                'assignee': 'Laura', 'dueDate': '2026-11-28', 'priority': 'HIGH'}],
+    'detectedLanguage': 'it',
 }
 
 TRANSCRIPTS_URL = '/api/v1/transcripts/'
@@ -153,6 +154,21 @@ class ExtractionLlmTests(APITestCase):
         })
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()['language'], 'it')
+        prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs['messages'][0]['content']
+        self.assertIn("Requested language mode: auto", prompt)
+
+    def test_explicit_english_returns_detected_language_in_existing_field(self, mock_openai):
+        english_result = {
+            'actionPoints': [],
+            'tasks': [{'title': 'Send the proposal', 'description': None, 'assignee': None,
+                       'dueDate': None, 'priority': None}],
+            'detectedLanguage': 'en',
+        }
+        mock_openai.return_value = _llm_answer(json.dumps(english_result))
+        response = self._post({'transcript': 'Send the proposal.', 'language': 'en'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()['language'], 'en')
+        self.assertEqual(set(response.json()), {'actionPoints', 'tasks', 'language', 'model'})
 
     def test_rate_limit_returns_429_with_retry_after(self, mock_openai):
         client = MagicMock()
