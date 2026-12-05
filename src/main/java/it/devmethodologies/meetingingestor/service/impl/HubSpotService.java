@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -20,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@Slf4j
 public class HubSpotService {
 
     /**
@@ -32,24 +35,29 @@ public class HubSpotService {
 
     private static final String HUBSPOT_BASE_URL = "https://api.hubapi.com/crm/v3/objects";
     private static final int NOTE_TO_DEAL_ASSOCIATION_TYPE_ID = 214;
+    private static final String TASKS_URL = HUBSPOT_BASE_URL + "/tasks";
     private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
             new ParameterizedTypeReference<>() {};
 
     private final RestTemplate restTemplate;
     private final String hubspotToken;
+    private final HubSpotTaskMapper taskMapper;
 
     // SCRUM-101: in-memory cache for the deals list
     private volatile List<HubSpotDeal> cachedDeals = null;
     private volatile Instant cacheExpiresAt = Instant.EPOCH;
 
     @Autowired
-    public HubSpotService(@Value("${hubspot.service.key:${hubspot.api.token:}}") String hubspotToken) {
-        this(new RestTemplate(), hubspotToken);
+    public HubSpotService(
+            @Value("${hubspot.service.key:${hubspot.api.token:}}") String hubspotToken,
+            HubSpotTaskMapper taskMapper) {
+        this(new RestTemplate(), hubspotToken, taskMapper);
     }
 
-    HubSpotService(RestTemplate restTemplate, String hubspotToken) {
+    HubSpotService(RestTemplate restTemplate, String hubspotToken, HubSpotTaskMapper taskMapper) {
         this.restTemplate = restTemplate;
         this.hubspotToken = hubspotToken;
+        this.taskMapper = taskMapper;
     }
 
     public record ApprovedNote(String dealId, String noteId) {}
@@ -61,8 +69,13 @@ public class HubSpotService {
     public record TranscriptSyncItem(
             String text,
             List<Map<String, Object>> actionPoints,
-            List<Map<String, Object>> tasks
-    ) {}
+            List<Map<String, Object>> tasks,
+            String meetingTitle
+    ) {
+        public TranscriptSyncItem(String text, List<Map<String, Object>> actionPoints, List<Map<String, Object>> tasks) {
+            this(text, actionPoints, tasks, null);
+        }
+    }
 
     /** SCRUM-101: Result of syncing one or multiple transcripts to a target deal. */
     public record MultiSyncResult(String dealId, List<String> noteIds) {}
@@ -141,8 +154,26 @@ public class HubSpotService {
             }
             String noteId = createAndAssociateNote(dealId, noteBody);
             noteIds.add(noteId);
+            // Notes are the primary record. A failed task must not undo the Note or stop later items.
+            createTasksBestEffort(dealId, item);
         }
         return new MultiSyncResult(dealId, noteIds);
+    }
+
+    private void createTasksBestEffort(String dealId, TranscriptSyncItem item) {
+        if (item == null) return;
+        for (Map<String, Object> taskPayload : taskMapper.mapToHubSpotTasks(
+                item.actionPoints(), item.tasks(), dealId, item.meetingTitle())) {
+            try {
+                ResponseEntity<Map<String, Object>> response = post(TASKS_URL, taskPayload, "creating a task");
+                if (response.getBody() == null || response.getBody().get("id") == null) {
+                    throw new IllegalStateException("HubSpot did not return an id for the created task.");
+                }
+            } catch (RuntimeException e) {
+                log.warn("Could not create a HubSpot task for deal {}; the transcript Note was created: {}",
+                        dealId, e.getMessage());
+            }
+        }
     }
 
     /**

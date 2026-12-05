@@ -50,7 +50,8 @@ public class HubSpotController {
                     items.add(new HubSpotService.TranscriptSyncItem(
                             item.text(),
                             item.actionPoints(),
-                            item.tasks()
+                            item.tasks(),
+                            item.meetingTitle()
                     ));
                 }
             }
@@ -84,7 +85,8 @@ public class HubSpotController {
         public record TranscriptItem(
                 String text,
                 List<Map<String, Object>> actionPoints,
-                List<Map<String, Object>> tasks
+                List<Map<String, Object>> tasks,
+                String meetingTitle
         ) {}
     }
 }

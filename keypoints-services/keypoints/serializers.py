@@ -25,14 +25,19 @@ class TranscriptListSerializer(serializers.ModelSerializer):
 class ExtractionRequestSerializer(serializers.Serializer):
     transcript = serializers.CharField(max_length=200_000)
     language = serializers.ChoiceField(
-        choices=['it', 'en'],
-        default='it',
-        required=False,
+        choices=['auto', 'it', 'en'],
+        default='auto',
         allow_null=True,
-        error_messages={'invalid_choice': 'Language must be "it" or "en".'},
+        error_messages={'invalid_choice': 'Language must be "auto", "it" or "en".'},
     )
     meetingTitle = serializers.CharField(max_length=255, required=False, allow_null=True, allow_blank=True)
     meetingDate = serializers.DateField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        # DRF keeps explicit null when allow_null is enabled, so normalize it here; the field default handles omission.
+        if attrs.get('language') is None:
+            attrs['language'] = 'auto'
+        return attrs
 
 
 class ActionPointSerializer(serializers.Serializer):
@@ -52,3 +57,8 @@ class ExtractionResultSerializer(serializers.Serializer):
     """Schema of the LLM output (SCRUM-110): the service never returns raw LLM output."""
     actionPoints = ActionPointSerializer(many=True)
     tasks = TaskSerializer(many=True)
+    detectedLanguage = serializers.RegexField(
+        regex=r'^[a-z]{2}$',
+        allow_null=True,
+        default=None,
+    )
