@@ -12,8 +12,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
+@Slf4j
 public class HubSpotService {
 
     /**
@@ -35,7 +36,6 @@ public class HubSpotService {
     private static final String HUBSPOT_BASE_URL = "https://api.hubapi.com/crm/v3/objects";
     private static final int NOTE_TO_DEAL_ASSOCIATION_TYPE_ID = 214;
     private static final String TASKS_URL = HUBSPOT_BASE_URL + "/tasks";
-    private static final Logger log = LoggerFactory.getLogger(HubSpotService.class);
     private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
             new ParameterizedTypeReference<>() {};
 
