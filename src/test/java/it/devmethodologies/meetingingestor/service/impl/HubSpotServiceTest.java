@@ -48,7 +48,7 @@ class HubSpotServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new HubSpotService(restTemplate, "test-token");
+        service = new HubSpotService(restTemplate, "test-token", new HubSpotTaskMapper());
     }
 
     @Test

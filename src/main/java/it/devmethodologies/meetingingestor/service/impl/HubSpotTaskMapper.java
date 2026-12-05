@@ -10,7 +10,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.stereotype.Component;
+
 /** Converts extracted action points and tasks into HubSpot CRM Task create payloads. */
+@Component
 public class HubSpotTaskMapper {
 
     static final int TASK_TO_DEAL_ASSOCIATION_TYPE_ID = 216;
