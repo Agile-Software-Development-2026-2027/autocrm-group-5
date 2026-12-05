@@ -27,12 +27,17 @@ class ExtractionRequestSerializer(serializers.Serializer):
     language = serializers.ChoiceField(
         choices=['auto', 'it', 'en'],
         default='auto',
-        required=False,
         allow_null=True,
         error_messages={'invalid_choice': 'Language must be "auto", "it" or "en".'},
     )
     meetingTitle = serializers.CharField(max_length=255, required=False, allow_null=True, allow_blank=True)
     meetingDate = serializers.DateField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        # DRF keeps explicit null when allow_null is enabled, so normalize it here; the field default handles omission.
+        if attrs.get('language') is None:
+            attrs['language'] = 'auto'
+        return attrs
 
 
 class ActionPointSerializer(serializers.Serializer):
@@ -54,7 +59,6 @@ class ExtractionResultSerializer(serializers.Serializer):
     tasks = TaskSerializer(many=True)
     detectedLanguage = serializers.RegexField(
         regex=r'^[a-z]{2}$',
-        required=False,
         allow_null=True,
         default=None,
     )
