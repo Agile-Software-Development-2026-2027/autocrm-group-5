@@ -1,6 +1,7 @@
 package it.devmethodologies.meetingingestor.service.impl;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -89,7 +90,7 @@ public class HubSpotTaskMapper {
                 // Invalid or absent due dates use the same safe default.
             }
         }
-        return Instant.now(clock).plusSeconds(24 * 60 * 60).toEpochMilli();
+        return Instant.now(clock).plus(Duration.ofDays(1)).toEpochMilli(); 
     }
 
     private static String text(Object value) {
