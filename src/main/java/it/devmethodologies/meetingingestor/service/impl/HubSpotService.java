@@ -41,20 +41,23 @@ public class HubSpotService {
 
     private final RestTemplate restTemplate;
     private final String hubspotToken;
-    private final HubSpotTaskMapper taskMapper = new HubSpotTaskMapper();
+    private final HubSpotTaskMapper taskMapper;
 
     // SCRUM-101: in-memory cache for the deals list
     private volatile List<HubSpotDeal> cachedDeals = null;
     private volatile Instant cacheExpiresAt = Instant.EPOCH;
 
     @Autowired
-    public HubSpotService(@Value("${hubspot.service.key:${hubspot.api.token:}}") String hubspotToken) {
-        this(new RestTemplate(), hubspotToken);
+    public HubSpotService(
+            @Value("${hubspot.service.key:${hubspot.api.token:}}") String hubspotToken,
+            HubSpotTaskMapper taskMapper) {
+        this(new RestTemplate(), hubspotToken, taskMapper);
     }
 
-    HubSpotService(RestTemplate restTemplate, String hubspotToken) {
+    HubSpotService(RestTemplate restTemplate, String hubspotToken, HubSpotTaskMapper taskMapper) {
         this.restTemplate = restTemplate;
         this.hubspotToken = hubspotToken;
+        this.taskMapper = taskMapper;
     }
 
     public record ApprovedNote(String dealId, String noteId) {}
