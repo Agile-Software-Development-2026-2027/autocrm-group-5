@@ -10,6 +10,10 @@ public record ExtractionRequest(
 
         String language,
         String meetingTitle,
-        String meetingDate
+        String meetingDate,
+        String transcriptId
 ) {
+        public ExtractionRequest(String transcript, String language, String meetingTitle, String meetingDate) {
+                this(transcript, language, meetingTitle, meetingDate, null);
+        }
 }

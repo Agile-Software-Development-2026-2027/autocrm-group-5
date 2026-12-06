@@ -16,18 +16,23 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
-
+import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
+import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
+import it.devmethodologies.meetingingestor.model.keypoint.Task;
+import it.devmethodologies.meetingingestor.service.impl.InsightsService;
 @RestController
 @RequestMapping("/api/transcriptions")
 @CrossOrigin(origins = "*")
 public class TranscriptionController {
     private final TranscriptionService transcriptionService;
+    private final InsightsService insightsService;
     private static final Set<String> AUDIO_EXTENSIONS = Set.of("mp3", "wav", "m4a", "ogg", "oga", "opus", "webm", "flac", "aac", "mp4");
     private static final String INVALID_FILE_MESSAGE = "Invalid file format or file size exceeded.";
     private final long maxSizeBytes;
 
-    public TranscriptionController(TranscriptionService transcriptionService, @Value("${autocrm.upload.max-size-mb:100}") long maxSizeMb) {
+    public TranscriptionController(TranscriptionService transcriptionService, InsightsService insightsService, @Value("${autocrm.upload.max-size-mb:100}") long maxSizeMb) {
         this.transcriptionService = transcriptionService;
+        this.insightsService = insightsService;
         this.maxSizeBytes = maxSizeMb * 1024 * 1024;
     }
 
@@ -38,12 +43,14 @@ public class TranscriptionController {
         if (job.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Job ID not found."));
         }
-        return ResponseEntity.ok(StatusResponse.from(job.get()));
+        return ResponseEntity.ok(StatusResponse.from(job.get(), insightsService.find(jobId)));
     }
 
-    public record StatusResponse(String jobId, JobStatus status, String transcript) {
-        static StatusResponse from(TranscriptionJob job) {
-            return new StatusResponse(job.id(), job.status(), job.transcript());
+    public record StatusResponse(String jobId, JobStatus status, String transcript,
+                                 List<ActionPoint> actionPoints, List<Task> tasks) {
+        static StatusResponse from(TranscriptionJob job, ExtractionResponse insights) {
+            return new StatusResponse(job.id(), job.status(), job.transcript(),
+                    insights.actionPoints(), insights.tasks());
         }
     }
 

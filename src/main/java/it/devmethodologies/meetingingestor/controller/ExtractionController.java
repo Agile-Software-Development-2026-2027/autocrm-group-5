@@ -2,6 +2,7 @@ package it.devmethodologies.meetingingestor.controller;
 
 import it.devmethodologies.meetingingestor.model.keypoint.ExtractionRequest;
 import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
+import it.devmethodologies.meetingingestor.service.impl.InsightsService;
 import it.devmethodologies.meetingingestor.service.impl.KeyPointsService;
 import it.devmethodologies.meetingingestor.service.impl.KeyPointsService.ExtractionRateLimitedException;
 import it.devmethodologies.meetingingestor.service.impl.KeyPointsService.ExtractionRejectedException;
@@ -36,14 +37,29 @@ public class ExtractionController {
     private static final Logger log = LoggerFactory.getLogger(ExtractionController.class);
 
     private final KeyPointsService keyPointsService;
+    private final InsightsService insightsService;
 
-    public ExtractionController(KeyPointsService keyPointsService) {
+    public ExtractionController(KeyPointsService keyPointsService, InsightsService insightsService) {
         this.keyPointsService = keyPointsService;
+        this.insightsService = insightsService;
     }
 
     @PostMapping
     public ExtractionResponse extract(@Valid @RequestBody ExtractionRequest request) {
-        return keyPointsService.extract(request);
+        ExtractionResponse response = keyPointsService.extract(request);
+        saveInsights(request.transcriptId(), response);
+        return response;
+    }
+    // Saves the insights only when the request says which transcript they belong to.
+    private void saveInsights(String transcriptId, ExtractionResponse response) {
+        if (transcriptId == null || transcriptId.isBlank()) {
+            return;
+        }
+        try {
+            insightsService.save(transcriptId, response);
+        } catch (RuntimeException e) {
+            log.error("Could not save insights for transcript {}", transcriptId, e);
+        }
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
