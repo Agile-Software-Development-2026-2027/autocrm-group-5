@@ -48,4 +48,9 @@ public class InsightsService {
                 .map(TranscriptInsightsEntity::toResponse)
                 .orElse(NO_INSIGHTS);
     }
+    // True if a transcript with this id is stored (insights can only be saved for stored transcripts).
+    @Transactional(readOnly = true)
+    public boolean transcriptExists(String transcriptId) {
+        return transcripts.existsById(transcriptId);
+    }
 }

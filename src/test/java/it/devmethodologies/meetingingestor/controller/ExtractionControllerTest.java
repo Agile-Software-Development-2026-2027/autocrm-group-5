@@ -21,13 +21,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** POST /api/extractions: the public endpoint of docs/api-contract.md (section 5). */
 @ExtendWith(MockitoExtension.class)
@@ -71,6 +67,7 @@ class ExtractionControllerTest {
     // Insights are saved for the transcript when the request carries a transcriptId
     @Test
     void savesInsightsWhenTranscriptIdIsSent() throws Exception {
+        when(insightsService.transcriptExists("t-1")).thenReturn(true);
         ExtractionResponse response = new ExtractionResponse(
                 List.of(new ActionPoint("10% discount confirmed", null)), List.of(), "en", "gemini-3.5-flash-lite");
         when(keyPointsService.extract(any())).thenReturn(response);
@@ -91,6 +88,34 @@ class ExtractionControllerTest {
                 .andExpect(status().isOk());
 
         verify(insightsService, never()).save(any(), any());
+    }
+    // An unknown transcriptId returns 404 and the LLM is not called
+    @Test
+    void unknownTranscriptIdReturns404WithoutCallingTheService() throws Exception {
+        when(insightsService.transcriptExists("missing")).thenReturn(false);
+
+        send("{\"transcript\":\"Marco: we confirm the discount.\",\"transcriptId\":\"missing\"}")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("transcript_not_found"))
+                .andExpect(jsonPath("$.error").value("Transcript not found."));
+
+        verify(keyPointsService, never()).extract(any());
+        verify(insightsService, never()).save(any(), any());
+    }
+
+    // If the insights cannot be saved, the client gets 500 instead of a misleading success
+    @Test
+    void saveFailureReturns500() throws Exception {
+        when(insightsService.transcriptExists("t-1")).thenReturn(true);
+        ExtractionResponse response = new ExtractionResponse(
+                List.of(new ActionPoint("10% discount confirmed", null)), List.of(), "en", "gemini-3.5-flash-lite");
+        when(keyPointsService.extract(any())).thenReturn(response);
+        doThrow(new IllegalStateException("Database unavailable")).when(insightsService).save("t-1", response);
+
+        send("{\"transcript\":\"Marco: we confirm the discount.\",\"transcriptId\":\"t-1\"}")
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("insights_not_saved"))
+                .andExpect(jsonPath("$.error").value("The insights could not be saved."));
     }
 
     @Test

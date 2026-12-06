@@ -304,9 +304,10 @@ and returns the result. The frontend uses the existing base URL (`environment.ap
   [Response fields](#response-fields-same-for-both-endpoints)). The backend validates the same rules before calling
   keypoints-services, so a bad request is rejected without spending LLM quota. The success body is returned as
   received.
-* **Saving the result:** send the optional field `transcriptId` (the `jobId` of a stored transcript) to save the result.
+* **Saving the result (SCRUM-123):** send the optional field `transcriptId` (the `jobId` of a stored transcript) to save the result.
   * With `transcriptId`: the action points and tasks are saved for that transcript. Extracting again replaces them (no duplicates).
-  * Without it, or with an unknown id: nothing is saved. 
+  * Without it: nothing is saved and the response is the same as before.
+  * Unknown `transcriptId`: `404 transcript_not_found`, and the LLM is not called. If saving fails: `500 insights_not_saved`.
   * The saved items are returned by `GET /api/transcriptions/{jobId}`.
 * **Timeout:** the backend waits up to **180 s** for keypoints-services (enough for the retries above); the frontend
   should wait up to **200 s** and show a progress state meanwhile.
@@ -319,6 +320,8 @@ and returns the result. The frontend uses the existing base URL (`environment.ap
 | `400 Bad Request` | `invalid_request` | Validation failed in the backend (or keypoints-services answered `400`). | Show `error`; let the user fix the transcript. |
 | `429 Too Many Requests` | `rate_limited` | keypoints-services answered `429`. `Retry-After` is forwarded. | "Too many extractions, try again in N seconds." No automatic retry. |
 | `502 Bad Gateway` | `extraction_unavailable` | keypoints-services is unreachable, timed out, answered `401` or `5xx`, or sent a body that does not match the schema. | "The extraction service is not available, try again later." |
+| `404 Not Found` | `transcript_not_found` | `transcriptId` was sent but no transcript with that id is stored. Checked before calling the LLM. | Reload the transcript list; the transcript may not exist. |
+| `500 Internal Server Error` | `insights_not_saved` | The extraction succeeded but the insights could not be saved. | "The insights could not be saved, try again." |
 
 How the backend maps the internal answers:
 

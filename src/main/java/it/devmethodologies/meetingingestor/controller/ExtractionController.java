@@ -46,20 +46,35 @@ public class ExtractionController {
 
     @PostMapping
     public ExtractionResponse extract(@Valid @RequestBody ExtractionRequest request) {
+        String transcriptId = request.transcriptId();
+        boolean saveRequested = transcriptId != null && !transcriptId.isBlank();
+
+        // Check before calling the LLM, so an unknown id costs no Gemini quota
+        if (saveRequested && !insightsService.transcriptExists(transcriptId)) {
+            throw new TranscriptNotFoundException();
+        }
+
         ExtractionResponse response = keyPointsService.extract(request);
-        saveInsights(request.transcriptId(), response);
+        if (saveRequested) {
+            saveInsights(transcriptId, response);
+        }
         return response;
     }
-    // Saves the insights only when the request says which transcript they belong to.
+
+    // A storage failure is reported to the client (500), so it never believes lost insights were saved.
     private void saveInsights(String transcriptId, ExtractionResponse response) {
-        if (transcriptId == null || transcriptId.isBlank()) {
-            return;
-        }
         try {
             insightsService.save(transcriptId, response);
         } catch (RuntimeException e) {
             log.error("Could not save insights for transcript {}", transcriptId, e);
+            throw new InsightsNotSavedException();
         }
+    }
+
+    static class TranscriptNotFoundException extends RuntimeException {
+    }
+
+    static class InsightsNotSavedException extends RuntimeException {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -72,6 +87,15 @@ public class ExtractionController {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> unreadable() {
         return error(HttpStatus.BAD_REQUEST, "The request body is not valid JSON.", "invalid_request");
+    }
+    @ExceptionHandler(TranscriptNotFoundException.class)
+    public ResponseEntity<Map<String, String>> transcriptNotFound() {
+        return error(HttpStatus.NOT_FOUND, "Transcript not found.", "transcript_not_found");
+    }
+
+    @ExceptionHandler(InsightsNotSavedException.class)
+    public ResponseEntity<Map<String, String>> insightsNotSaved() {
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "The insights could not be saved.", "insights_not_saved");
     }
 
     @ExceptionHandler(ExtractionRejectedException.class)
