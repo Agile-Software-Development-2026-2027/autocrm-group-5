@@ -1,0 +1,27 @@
+<button
+  class="button"
+  [class.button-small]="size() === 'small'"
+  [class.button-medium]="size() === 'medium'"
+  [class.button-large]="size() === 'large'"
+  [style.--button-background]="backgroundColor()"
+  [style.--button-color]="textColor()"
+  [style.--button-hover-background]="hoverBackgroundColor() || null"
+  [style.--button-border-color]="borderColor() || null"
+  [style.--button-focus-color]="focusColor() || null"
+  [type]="type()"
+  [disabled]="disabled()"
+  [attr.aria-label]="ariaLabel() || text() || null"
+  (click)="onClick.emit($event)"
+>
+  @if (icon() && iconPosition() === 'before') {
+    <ng-icon class="button-icon" [name]="icon()" [size]="iconSize()" aria-hidden="true" />
+  }
+
+  @if (text()) {
+    <span>{{ text() }}</span>
+  }
+
+  @if (icon() && iconPosition() === 'after') {
+    <ng-icon class="button-icon" [name]="icon()" [size]="iconSize()" aria-hidden="true" />
+  }
+</button>
