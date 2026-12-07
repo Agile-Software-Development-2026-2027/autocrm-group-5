@@ -25,16 +25,25 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
+import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
+import it.devmethodologies.meetingingestor.model.keypoint.Task;
+import it.devmethodologies.meetingingestor.service.impl.InsightsService;
 
 @ExtendWith(MockitoExtension.class)
 class TranscriptionControllerTest {
     @Mock
     private TranscriptionService transcriptionService;
+    @Mock
+    private InsightsService insightsService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new TranscriptionController(transcriptionService, 1))
+        // default: no saved insights (each test can override it)
+        lenient().when(insightsService.find(any()))
+                .thenReturn(new ExtractionResponse(List.of(), List.of(), null, null));
+        mockMvc = MockMvcBuilders.standaloneSetup(new TranscriptionController(transcriptionService, insightsService, 1))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter())
                 .build();
     }
@@ -126,6 +135,35 @@ class TranscriptionControllerTest {
         verify(transcriptionService).findJob("job-123");
     }
 
+    // The transcript is returned together with its saved action points and tasks
+    //added on SCRUM -123
+    @Test
+    void statusReturnsSavedInsights() throws Exception {
+        TranscriptionJob jobDone = TranscriptionJob.processing("job-123").done("We confirm the discount.");
+        when(transcriptionService.findJob("job-123")).thenReturn(Optional.of(jobDone));
+        when(insightsService.find("job-123")).thenReturn(new ExtractionResponse(
+                List.of(new ActionPoint("10% discount confirmed", null)),
+                List.of(new Task("Send contract", null, "Giulia", "2026-12-11", "HIGH")),
+                "en", "gemini-3.5-flash-lite"));
+
+        mockMvc.perform(get("/api/transcriptions/job-123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transcript").value("We confirm the discount."))
+                .andExpect(jsonPath("$.actionPoints[0].title").value("10% discount confirmed"))
+                .andExpect(jsonPath("$.tasks[0].assignee").value("Giulia"));
+    }
+
+    // A transcript with no saved insights returns empty arrays, not an error
+    @Test
+    void statusReturnsEmptyInsightsWhenNoneSaved() throws Exception {
+        TranscriptionJob jobDone = TranscriptionJob.processing("job-123").done("We confirm the discount.");
+        when(transcriptionService.findJob("job-123")).thenReturn(Optional.of(jobDone));
+
+        mockMvc.perform(get("/api/transcriptions/job-123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actionPoints").isEmpty())
+                .andExpect(jsonPath("$.tasks").isEmpty());
+    }
     // SCRUM-76: an unknown job id returns 404 with the contract message
     @Test
     void unknownJobIdReturns404() throws Exception {
