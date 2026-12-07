@@ -54,7 +54,7 @@ export class TranscriptListPage {
   protected readonly selectedTranscripts = computed(() =>
     this.selectableRows()
       .filter(({ jobId }) => this.selectedIds().has(jobId))
-      .map(({ transcript }) => ({ text: transcript })),
+      .map(({ jobId, transcript }) => ({ text: transcript, transcriptId: jobId })),
   );
   protected readonly busy = this.approvalApi.syncInProgress;
   protected readonly sendError = signal<string | null>(null);

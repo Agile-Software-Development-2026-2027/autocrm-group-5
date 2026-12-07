@@ -1,6 +1,9 @@
 package it.devmethodologies.meetingingestor.service.impl;
 
 // SCRUM 68 AND 69
+import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
+import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
+import it.devmethodologies.meetingingestor.model.keypoint.Task;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -18,8 +21,11 @@ import lombok.extern.slf4j.Slf4j;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 
 @Service
 @Slf4j
@@ -42,6 +48,7 @@ public class HubSpotService {
     private final RestTemplate restTemplate;
     private final String hubspotToken;
     private final HubSpotTaskMapper taskMapper;
+    private final InsightsService insightsService;
 
     // SCRUM-101: in-memory cache for the deals list
     private volatile List<HubSpotDeal> cachedDeals = null;
@@ -50,14 +57,17 @@ public class HubSpotService {
     @Autowired
     public HubSpotService(
             @Value("${hubspot.service.key:${hubspot.api.token:}}") String hubspotToken,
-            HubSpotTaskMapper taskMapper) {
-        this(new RestTemplate(), hubspotToken, taskMapper);
+            HubSpotTaskMapper taskMapper,
+            InsightsService insightsService) {
+        this(new RestTemplate(), hubspotToken, taskMapper, insightsService);
     }
 
-    HubSpotService(RestTemplate restTemplate, String hubspotToken, HubSpotTaskMapper taskMapper) {
+    HubSpotService(RestTemplate restTemplate, String hubspotToken, HubSpotTaskMapper taskMapper,
+                   InsightsService insightsService) {
         this.restTemplate = restTemplate;
         this.hubspotToken = hubspotToken;
         this.taskMapper = taskMapper;
+        this.insightsService = insightsService;
     }
 
     public record ApprovedNote(String dealId, String noteId) {}
@@ -65,20 +75,37 @@ public class HubSpotService {
     /** SCRUM-101: A single HubSpot deal with the fields needed for the dropdown selector. */
     public record HubSpotDeal(String dealId, String dealName, String dealStage) {}
 
-    /** SCRUM-101: A transcript payload with optional LLM-extracted action points and tasks (SCRUM-112). */
+    /**
+     * SCRUM-101: A transcript payload with optional LLM-extracted action points and tasks.
+     * SCRUM-112: when {@code transcriptId} is set and the payload carries no action points/tasks,
+     * the insights saved in H2 for that transcript become the HubSpot Tasks.
+     */
     public record TranscriptSyncItem(
             String text,
             List<Map<String, Object>> actionPoints,
             List<Map<String, Object>> tasks,
-            String meetingTitle
+            String meetingTitle,
+            String transcriptId
     ) {
+        public TranscriptSyncItem(String text, List<Map<String, Object>> actionPoints,
+                                  List<Map<String, Object>> tasks, String meetingTitle) {
+            this(text, actionPoints, tasks, meetingTitle, null);
+        }
+
         public TranscriptSyncItem(String text, List<Map<String, Object>> actionPoints, List<Map<String, Object>> tasks) {
-            this(text, actionPoints, tasks, null);
+            this(text, actionPoints, tasks, null, null);
         }
     }
 
-    /** SCRUM-101: Result of syncing one or multiple transcripts to a target deal. */
-    public record MultiSyncResult(String dealId, List<String> noteIds) {}
+    /**
+     * SCRUM-101: Result of syncing one or multiple transcripts to a target deal.
+     * SCRUM-112: also reports how many HubSpot Tasks were created and why any task failed.
+     */
+    public record MultiSyncResult(String dealId, List<String> noteIds, int tasksCreated, List<String> taskErrors) {
+        public MultiSyncResult(String dealId, List<String> noteIds) {
+            this(dealId, noteIds, 0, List.of());
+        }
+    }
 
     /**
      * SCRUM-101: Returns all active HubSpot Deals (dealId, dealName, dealStage).
@@ -139,7 +166,9 @@ public class HubSpotService {
 
     /**
      * SCRUM-101: Looks up the target deal and creates an associated Note (associationTypeId: 214)
-     * for each transcript in the list, including optional action points/tasks without failing if omitted.
+     * for each transcript in the list.
+     * SCRUM-112: then creates one HubSpot Task (associationTypeId: 216) on the same deal for every
+     * action point and task of the transcript. Task failures never block or undo the Note.
      */
     public MultiSyncResult publishApprovedTranscripts(String dealCode, List<TranscriptSyncItem> items) {
         if (items == null || items.isEmpty()) {
@@ -147,6 +176,8 @@ public class HubSpotService {
         }
         String dealId = findDealIdByCode(dealCode);
         List<String> noteIds = new ArrayList<>();
+        List<String> taskErrors = new ArrayList<>();
+        int tasksCreated = 0;
         for (TranscriptSyncItem item : items) {
             String noteBody = formatTranscriptNoteBody(item);
             if (noteBody.isBlank()) {
@@ -155,25 +186,76 @@ public class HubSpotService {
             String noteId = createAndAssociateNote(dealId, noteBody);
             noteIds.add(noteId);
             // Notes are the primary record. A failed task must not undo the Note or stop later items.
-            createTasksBestEffort(dealId, item);
+            tasksCreated += createTasksBestEffort(dealId, item, taskErrors);
         }
-        return new MultiSyncResult(dealId, noteIds);
+        return new MultiSyncResult(dealId, noteIds, tasksCreated, List.copyOf(taskErrors));
     }
 
-    private void createTasksBestEffort(String dealId, TranscriptSyncItem item) {
-        if (item == null) return;
+    /** Creates the HubSpot Tasks of one transcript and returns how many were created. */
+    private int createTasksBestEffort(String dealId, TranscriptSyncItem item, List<String> errors) {
+        if (item == null) return 0;
+        Insights insights = resolveInsights(item);
+        int created = 0;
         for (Map<String, Object> taskPayload : taskMapper.mapToHubSpotTasks(
-                item.actionPoints(), item.tasks(), dealId, item.meetingTitle())) {
+                insights.actionPoints(), insights.tasks(), dealId, item.meetingTitle())) {
             try {
                 ResponseEntity<Map<String, Object>> response = post(TASKS_URL, taskPayload, "creating a task");
                 if (response.getBody() == null || response.getBody().get("id") == null) {
                     throw new IllegalStateException("HubSpot did not return an id for the created task.");
                 }
+                created++;
             } catch (RuntimeException e) {
                 log.warn("Could not create a HubSpot task for deal {}; the transcript Note was created: {}",
                         dealId, e.getMessage());
+                errors.add(e.getMessage());
             }
         }
+        return created;
+    }
+
+    private record Insights(List<Map<String, Object>> actionPoints, List<Map<String, Object>> tasks) {}
+
+    /**
+     * SCRUM-112: action points/tasks sent in the request win (they are what the user reviewed).
+     * Otherwise the insights saved in H2 for the transcript are used. A failed lookup means no tasks.
+     */
+    private Insights resolveInsights(TranscriptSyncItem item) {
+        boolean sentInRequest = item.actionPoints() != null || item.tasks() != null;
+        if (sentInRequest || item.transcriptId() == null || item.transcriptId().isBlank() || insightsService == null) {
+            return new Insights(item.actionPoints(), item.tasks());
+        }
+        try {
+            ExtractionResponse saved = insightsService.find(item.transcriptId());
+            if (saved == null) {
+                return new Insights(null, null);
+            }
+            return new Insights(toMaps(saved.actionPoints(), HubSpotService::actionPointMap),
+                    toMaps(saved.tasks(), HubSpotService::taskMap));
+        } catch (RuntimeException e) {
+            log.warn("Could not load saved insights for transcript {}; only the Note is created: {}",
+                    item.transcriptId(), e.getMessage());
+            return new Insights(null, null);
+        }
+    }
+
+    private static <T> List<Map<String, Object>> toMaps(List<T> items, Function<T, Map<String, Object>> mapper) {
+        return items == null ? List.of() : items.stream().filter(Objects::nonNull).map(mapper).toList();
+    }
+
+    private static Map<String, Object> actionPointMap(ActionPoint ap) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("title", ap.title());
+        map.put("description", ap.description());
+        return map;
+    }
+
+    private static Map<String, Object> taskMap(Task task) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("title", task.title());
+        map.put("description", task.description());
+        map.put("assignee", task.assignee());
+        map.put("dueDate", task.dueDate());
+        return map;
     }
 
     /**
@@ -322,11 +404,21 @@ public class HubSpotService {
         try {
             return restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(body, headers), MAP_TYPE);
         } catch (HttpStatusCodeException ex) {
+            int status = ex.getStatusCode().value();
             throw new IllegalStateException(
-                    "HubSpot returned an error (" + ex.getStatusCode().value() + ") while " + action + ".",
+                    "HubSpot returned an error (" + status + ") while " + action + "." + hint(status),
                     ex
             );
         }
+    }
+
+    /** SCRUM-112: a short, readable explanation of the most common HubSpot error codes. */
+    private static String hint(int status) {
+        if (status == 401) return " Check that HUBSPOT_API_TOKEN is valid.";
+        if (status == 403) return " The HubSpot token is missing a required scope.";
+        if (status == 429) return " HubSpot rate limit reached, try again in a few seconds.";
+        if (status >= 500) return " HubSpot is temporarily unavailable, try again later.";
+        return "";
     }
 
     private static Map<String, Object> filterGroup(String propertyName, String value) {

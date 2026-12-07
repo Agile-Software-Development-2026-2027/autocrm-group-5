@@ -202,7 +202,7 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
     const request = syncRequest();
     expect(request.request.body).toEqual({
       dealCode: '101',
-      transcripts: [{ text: fireflies.transcript }],
+      transcripts: [{ text: fireflies.transcript, transcriptId: fireflies.jobId }],
     });
     request.flush({ status: 'success', dealId: '101', noteId: 'note-1', noteIds: ['note-1'] });
     harness.detectChanges();
@@ -230,7 +230,10 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
     const request = syncRequest();
     expect(request.request.body).toEqual({
       dealCode: 'Deal manuale',
-      transcripts: [{ text: manual.transcript }, { text: fireflies.transcript }],
+      transcripts: [
+        { text: manual.transcript, transcriptId: manual.jobId },
+        { text: fireflies.transcript, transcriptId: fireflies.jobId },
+      ],
     });
     expect(sendButton().disabled).toBe(true);
     expect(dealCode().disabled).toBe(true);

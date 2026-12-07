@@ -1,5 +1,8 @@
 package it.devmethodologies.meetingingestor.service.impl;
 
+import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
+import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
+import it.devmethodologies.meetingingestor.model.keypoint.Task;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,7 +34,9 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("unchecked")
@@ -44,11 +49,138 @@ class HubSpotServiceTest {
     @Mock
     private RestTemplate restTemplate;
 
+    @Mock
+    private InsightsService insightsService;
+
     private HubSpotService service;
 
     @BeforeEach
     void setUp() {
-        service = new HubSpotService(restTemplate, "test-token", new HubSpotTaskMapper());
+        service = new HubSpotService(restTemplate, "test-token", new HubSpotTaskMapper(), insightsService);
+    }
+
+    // SCRUM-112: saved insights in H2 become a Note (214) AND Tasks (216) on the same deal
+    @Test
+    void savedInsightsCreateNoteAndTasksOnTheSameDeal() {
+        stubSearch(List.of(Map.of("id", "deal-42")));
+        stubNoteCreation();
+        stubTaskCreation();
+        when(insightsService.find("job-1")).thenReturn(new ExtractionResponse(
+                List.of(new ActionPoint("Confirm discount", "Annual renewal")),
+                List.of(new Task("Send contract", "Final copy", "Giulia", "2026-11-28", "high")),
+                "en", "model"));
+        HubSpotService.TranscriptSyncItem item =
+                new HubSpotService.TranscriptSyncItem("Reviewed transcript", null, null, null, "job-1");
+
+        HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(item));
+
+        assertEquals(List.of("note-1"), result.noteIds());
+        assertEquals(2, result.tasksCreated());
+        assertTrue(result.taskErrors().isEmpty());
+
+        Map<String, Object> note = asMap(captureSingle(NOTES_URL).getBody());
+        assertEquals("Reviewed transcript", asMap(note.get("properties")).get("hs_note_body"));
+        assertAssociation(note, "deal-42", 214);
+
+        ArgumentCaptor<HttpEntity<?>> tasks = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(restTemplate, times(2)).exchange(
+                eq(TASKS_URL), eq(HttpMethod.POST), tasks.capture(), any(ParameterizedTypeReference.class));
+        assertEquals("Confirm discount",
+                asMap(asMap(tasks.getAllValues().get(0).getBody()).get("properties")).get("hs_task_subject"));
+        assertEquals("Send contract",
+                asMap(asMap(tasks.getAllValues().get(1).getBody()).get("properties")).get("hs_task_subject"));
+        for (HttpEntity<?> entity : tasks.getAllValues()) {
+            assertAssociation(asMap(entity.getBody()), "deal-42", 216);
+        }
+    }
+
+    // SCRUM-112: no saved insights -> only the Note, no task call, no error
+    @Test
+    void emptySavedInsightsCreateOnlyTheNote() {
+        stubSearch(List.of(Map.of("id", "deal-42")));
+        stubNoteCreation();
+        when(insightsService.find("job-1")).thenReturn(new ExtractionResponse(List.of(), List.of(), null, null));
+
+        HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(
+                new HubSpotService.TranscriptSyncItem("Reviewed transcript", null, null, null, "job-1")));
+
+        assertEquals(List.of("note-1"), result.noteIds());
+        assertEquals(0, result.tasksCreated());
+        verify(restTemplate, never()).exchange(
+                eq(TASKS_URL), eq(HttpMethod.POST), any(HttpEntity.class), any(ParameterizedTypeReference.class));
+    }
+
+    // SCRUM-112: a failing insights lookup must not block the Note
+    @Test
+    void insightsLookupFailureStillCreatesTheNote() {
+        stubSearch(List.of(Map.of("id", "deal-42")));
+        stubNoteCreation();
+        when(insightsService.find("job-1")).thenThrow(new IllegalStateException("database down"));
+
+        HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(
+                new HubSpotService.TranscriptSyncItem("Reviewed transcript", null, null, null, "job-1")));
+
+        assertEquals(List.of("note-1"), result.noteIds());
+        assertEquals(0, result.tasksCreated());
+    }
+
+    // SCRUM-112: insights sent by the frontend win over the saved ones
+    @Test
+    void insightsInTheRequestAreUsedInsteadOfTheSavedOnes() {
+        stubSearch(List.of(Map.of("id", "deal-42")));
+        stubNoteCreation();
+        stubTaskCreation();
+
+        HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(
+                new HubSpotService.TranscriptSyncItem("Reviewed transcript", List.of(),
+                        List.of(Map.of("title", "Edited task")), null, "job-1")));
+
+        assertEquals(1, result.tasksCreated());
+        verify(insightsService, never()).find(any());
+    }
+
+    // SCRUM-112: a HubSpot 4xx on one task is reported, the other tasks and the Note are still created
+    @Test
+    void taskClientErrorIsReportedAndOtherTasksAreStillCreated() {
+        stubSearch(List.of(Map.of("id", "deal-42")));
+        stubNoteCreation();
+        AtomicInteger calls = new AtomicInteger();
+        doAnswer(invocation -> {
+            if (calls.incrementAndGet() == 1) throw new HttpClientErrorException(HttpStatus.FORBIDDEN);
+            return ResponseEntity.ok(Map.of("id", "task-2"));
+        }).when(restTemplate)
+                .exchange(eq(TASKS_URL), eq(HttpMethod.POST), any(HttpEntity.class), any(ParameterizedTypeReference.class));
+
+        HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(
+                new HubSpotService.TranscriptSyncItem("Reviewed transcript", null,
+                        List.of(Map.of("title", "First"), Map.of("title", "Second")))));
+
+        assertEquals(List.of("note-1"), result.noteIds());
+        assertEquals(1, result.tasksCreated());
+        assertEquals(1, result.taskErrors().size());
+        assertTrue(result.taskErrors().get(0).contains("403"));
+        assertTrue(result.taskErrors().get(0).contains("scope"));
+    }
+
+    @Test
+    void unauthorizedNoteErrorExplainsTheToken() {
+        doThrow(new HttpClientErrorException(HttpStatus.UNAUTHORIZED))
+                .when(restTemplate)
+                .exchange(eq(NOTES_URL), eq(HttpMethod.POST), any(HttpEntity.class), any(ParameterizedTypeReference.class));
+
+        IllegalStateException error = assertThrows(
+                IllegalStateException.class,
+                () -> service.createAndAssociateNote("deal-42", "Approved transcript"));
+
+        assertTrue(error.getMessage().contains("401"));
+        assertTrue(error.getMessage().contains("HUBSPOT_API_TOKEN"));
+    }
+
+    private static void assertAssociation(Map<String, Object> body, String dealId, int typeId) {
+        Map<String, Object> association = asMap(asList(body.get("associations")).get(0));
+        assertEquals(dealId, asMap(association.get("to")).get("id"));
+        Map<String, Object> type = asMap(asList(association.get("types")).get(0));
+        assertEquals(typeId, ((Number) type.get("associationTypeId")).intValue());
     }
 
     @Test
@@ -332,6 +464,8 @@ class HubSpotServiceTest {
         HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(item));
 
         assertEquals(1, result.noteIds().size());
+        assertEquals(0, result.tasksCreated());
+        assertTrue(result.taskErrors().get(0).contains("502"));
         verify(restTemplate).exchange(
                 eq(NOTES_URL), eq(HttpMethod.POST), any(HttpEntity.class), any(ParameterizedTypeReference.class));
     }
