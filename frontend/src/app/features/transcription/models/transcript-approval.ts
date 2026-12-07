@@ -7,6 +7,8 @@ export interface HubSpotDeal {
 export interface TranscriptApprovalRequest {
   readonly dealCode: string;
   readonly text: string;
+  /** SCRUM-112: lets the backend load the saved action points/tasks and create HubSpot Tasks. */
+  readonly transcriptId?: string;
 }
 
 export interface TranscriptApprovalResponse {
@@ -17,7 +19,7 @@ export interface TranscriptApprovalResponse {
 
 export interface TranscriptListSyncRequest {
   readonly dealCode: string;
-  readonly transcripts: readonly { readonly text: string }[];
+  readonly transcripts: readonly { readonly text: string; readonly transcriptId: string }[];
 }
 
 export interface TranscriptListSyncResponse {

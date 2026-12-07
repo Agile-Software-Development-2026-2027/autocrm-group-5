@@ -4,6 +4,7 @@ import it.devmethodologies.meetingingestor.service.impl.HubSpotService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -13,6 +14,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -25,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(MockitoExtension.class)
+@SuppressWarnings("unchecked")
 class HubSpotControllerTest {
 
     @Mock
@@ -141,6 +144,60 @@ class HubSpotControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error")
                         .value("Multiple deals found with code: AMBIGUOUS. No note was created."));
+    }
+
+    // SCRUM-112: the transcript ID reaches the service and the summary reports created tasks
+    @Test
+    void singleSyncPassesTranscriptIdAndReturnsTaskSummary() throws Exception {
+        ArgumentCaptor<List<HubSpotService.TranscriptSyncItem>> items = ArgumentCaptor.forClass(List.class);
+        when(hubSpotService.publishApprovedTranscripts(eq("ACME-1"), items.capture()))
+                .thenReturn(new HubSpotService.MultiSyncResult("deal-42", List.of("note-7"), 3, List.of()));
+
+        mockMvc.perform(post("/api/hubspot/sync")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dealCode\":\"ACME-1\",\"text\":\"Approved\",\"transcriptId\":\"job-1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("success"))
+                .andExpect(jsonPath("$.dealId").value("deal-42"))
+                .andExpect(jsonPath("$.noteIds[0]").value("note-7"))
+                .andExpect(jsonPath("$.tasksCreated").value(3))
+                .andExpect(jsonPath("$.taskErrors").isEmpty());
+
+        assertEquals("job-1", items.getValue().get(0).transcriptId());
+    }
+
+    @Test
+    void multiSyncPassesEachTranscriptIdAndReportsTaskErrors() throws Exception {
+        ArgumentCaptor<List<HubSpotService.TranscriptSyncItem>> items = ArgumentCaptor.forClass(List.class);
+        when(hubSpotService.publishApprovedTranscripts(eq("ACME-1"), items.capture()))
+                .thenReturn(new HubSpotService.MultiSyncResult("deal-42", List.of("note-1", "note-2"), 1,
+                        List.of("HubSpot returned an error (502) while creating a task.")));
+
+        mockMvc.perform(post("/api/hubspot/sync")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dealCode\":\"ACME-1\",\"transcripts\":["
+                                + "{\"text\":\"Part 1\",\"transcriptId\":\"job-1\"},"
+                                + "{\"text\":\"Part 2\",\"transcriptId\":\"job-2\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tasksCreated").value(1))
+                .andExpect(jsonPath("$.taskErrors[0]").value("HubSpot returned an error (502) while creating a task."));
+
+        assertEquals(List.of("job-1", "job-2"),
+                items.getValue().stream().map(HubSpotService.TranscriptSyncItem::transcriptId).toList());
+    }
+
+    @Test
+    void hubSpotErrorWhileCreatingNoteReturns502WithReadableMessage() throws Exception {
+        when(hubSpotService.publishApprovedTranscripts(eq("ACME-1"), any()))
+                .thenThrow(new IllegalStateException(
+                        "HubSpot returned an error (503) while creating the note. HubSpot is temporarily unavailable, try again later."));
+
+        mockMvc.perform(post("/api/hubspot/sync")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dealCode\":\"ACME-1\",\"text\":\"Approved transcript\"}"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.error").value(
+                        "HubSpot returned an error (503) while creating the note. HubSpot is temporarily unavailable, try again later."));
     }
 
     // SCRUM-101: GET /api/hubspot/deals returns list of deals

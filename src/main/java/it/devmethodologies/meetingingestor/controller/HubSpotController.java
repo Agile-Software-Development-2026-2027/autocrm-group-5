@@ -3,6 +3,7 @@ package it.devmethodologies.meetingingestor.controller;
 // SCRUM 67: Endpoint for HubSpot approval
 
 import it.devmethodologies.meetingingestor.service.impl.HubSpotService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -51,12 +52,13 @@ public class HubSpotController {
                             item.text(),
                             item.actionPoints(),
                             item.tasks(),
-                            item.meetingTitle()
+                            item.meetingTitle(),
+                            item.transcriptId()
                     ));
                 }
             }
         } else if (request.text() != null && !request.text().trim().isEmpty()) {
-            items.add(new HubSpotService.TranscriptSyncItem(request.text(), null, null));
+            items.add(new HubSpotService.TranscriptSyncItem(request.text(), null, null, null, request.transcriptId()));
         }
 
         if (items.isEmpty()) {
@@ -70,23 +72,36 @@ public class HubSpotController {
                     "status", "success",
                     "dealId", result.dealId(),
                     "noteId", result.noteIds().isEmpty() ? "" : result.noteIds().get(0),
-                    "noteIds", result.noteIds()
+                    "noteIds", result.noteIds(),
+                    "tasksCreated", result.tasksCreated(),
+                    "taskErrors", result.taskErrors()
             ));
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (RuntimeException e) {
+            // SCRUM-112: HubSpot 4xx/5xx while creating the Note: the request was valid, HubSpot failed.
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", readable(e)));
         }
+    }
+
+    private static String readable(RuntimeException e) {
+        return e.getMessage() == null || e.getMessage().isBlank()
+                ? "HubSpot sync failed for an unknown reason."
+                : e.getMessage();
     }
 
     public record SyncRequest(
             String dealCode,
             String text,
-            List<TranscriptItem> transcripts
+            List<TranscriptItem> transcripts,
+            String transcriptId
     ) {
         public record TranscriptItem(
                 String text,
                 List<Map<String, Object>> actionPoints,
                 List<Map<String, Object>> tasks,
-                String meetingTitle
+                String meetingTitle,
+                String transcriptId
         ) {}
     }
 }

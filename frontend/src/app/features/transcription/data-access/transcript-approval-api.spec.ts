@@ -53,8 +53,8 @@ describe('TranscriptApprovalApi — intercepted HTTP only', () => {
     api.approve('job-77', payload).subscribe(next);
     const request = http.expectOne(endpoint);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual(payload);
-    expect(Object.keys(request.request.body).sort()).toEqual(['dealCode', 'text']);
+    expect(request.request.body).toEqual({ ...payload, transcriptId: 'job-77' });
+    expect(Object.keys(request.request.body).sort()).toEqual(['dealCode', 'text', 'transcriptId']);
     expect(request.request.detectContentTypeHeader()).toBe('application/json');
     expect(session.approvalInProgress()).toBe('job-77');
     request.flush({ status: 'success', dealId: 'deal-123', noteId: 'note-456' });

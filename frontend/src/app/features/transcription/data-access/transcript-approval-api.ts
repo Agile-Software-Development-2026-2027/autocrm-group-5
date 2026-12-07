@@ -35,7 +35,11 @@ export class TranscriptApprovalApi {
     jobId: string,
     payload: TranscriptApprovalRequest,
   ): Observable<TranscriptApprovalResponse> {
-    const request: TranscriptApprovalRequest = { dealCode: payload.dealCode, text: payload.text };
+    const request: TranscriptApprovalRequest = {
+      dealCode: payload.dealCode,
+      text: payload.text,
+      transcriptId: jobId,
+    };
 
     return defer(() => {
       if (!request.dealCode.trim()) {
@@ -71,7 +75,7 @@ export class TranscriptApprovalApi {
   syncFromList(payload: TranscriptListSyncRequest): Observable<TranscriptListSyncResponse> {
     const request: TranscriptListSyncRequest = {
       dealCode: payload.dealCode,
-      transcripts: payload.transcripts.map(({ text }) => ({ text })),
+      transcripts: payload.transcripts.map(({ text, transcriptId }) => ({ text, transcriptId })),
     };
 
     return defer(() => {

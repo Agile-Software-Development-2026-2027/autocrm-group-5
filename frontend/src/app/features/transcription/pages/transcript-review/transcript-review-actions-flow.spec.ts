@@ -185,7 +185,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     submit();
 
     const request = http.expectOne({ method: 'POST', url: endpoint });
-    expect(request.request.body).toEqual({ dealCode: '101', text });
+    expect(request.request.body).toEqual({ dealCode: '101', text, transcriptId: 'job-77' });
     request.flush({ status: 'success', dealId: '101', noteId: 'note-1', noteIds: ['note-1'] });
     harness.detectChanges();
     expect(element().querySelector('.success')?.textContent).toContain('note-1');
@@ -273,7 +273,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     submit();
     const request = http.expectOne(endpoint);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ dealCode: ' DEAL-5 ', text });
+    expect(request.request.body).toEqual({ dealCode: ' DEAL-5 ', text, transcriptId: 'job-77' });
     request.flush({ status: 'success', dealId: 'deal-123', noteId: 'note-456' });
     harness.detectChanges();
     expect(element().querySelector('.success')?.textContent).toContain('note-456');
@@ -378,6 +378,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     expect(retry.request.body).toEqual({
       dealCode: 'DEAL-5',
       text: 'Bozza conservata dopo errore.',
+      transcriptId: 'job-77',
     });
     retry.flush({ status: 'success', noteId: 'note-retry' });
     harness.detectChanges();
