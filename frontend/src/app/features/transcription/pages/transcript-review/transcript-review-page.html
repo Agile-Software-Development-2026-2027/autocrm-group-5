@@ -41,6 +41,7 @@
         [insights]="insights()"
         [isLoading]="insightsLoading()"
         [error]="insightsError()"
+        (insightsChange)="onInsightsChange($event)"
       />
     </section>
   </div>

@@ -1,4 +1,13 @@
-import { Component, effect, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  effect,
+  ElementRef,
+  input,
+  OnInit,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import { Button } from '../button/button';
 
@@ -20,10 +29,11 @@ import { lucideEdit2, lucideTrash2, lucideCheck, lucideX } from '@ng-icons/lucid
   styleUrl: './editable-insight.css',
   templateUrl: './editable-insight.html',
 })
-export class EditableInsight {
+export class EditableInsight implements OnInit {
   text = input.required<string>();
   placeholder = input('');
   textChange = output<string>();
+  initialEditing = input(false);
 
   deleteRequested = output<void>();
   cancelRequested = output<void>();
@@ -41,6 +51,12 @@ export class EditableInsight {
         field.setSelectionRange(field.value.length, field.value.length);
       }
     });
+  }
+
+  ngOnInit(): void {
+    if (this.initialEditing()) {
+      this.startEditing();
+    }
   }
 
   startEditing(): void {

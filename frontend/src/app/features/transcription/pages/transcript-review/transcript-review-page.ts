@@ -101,7 +101,7 @@ export class TranscriptReviewPage {
 
   private loadInsights(source: TranscriptSource): void {
     this.insightsSubscription?.unsubscribe();
-    
+
     if (!source.text.trim()) {
       this.insightsState.set({ status: 'idle' });
       return;
@@ -191,5 +191,9 @@ export class TranscriptReviewPage {
 
   private onDebouncedTextChange(transcriptSource: TranscriptSource): void {
     this.loadInsights(transcriptSource);
+  }
+
+  protected onInsightsChange(items: Insight[]): void {
+    this.insightsState.set({ status: 'success', items });
   }
 }
