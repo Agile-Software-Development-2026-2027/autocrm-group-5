@@ -11,9 +11,10 @@ import {
 
 import { Insight } from '../../models/insight';
 import { Spinner } from '../../../../shared/spinner/spinner';
+import { EditableInsight } from '../../../../shared/editable-insight/editable-insight';
 
 @Component({
-  imports: [NgIcon, Spinner],
+  imports: [NgIcon, Spinner, EditableInsight],
   providers: [
     provideIcons({
       lucideSparkles,

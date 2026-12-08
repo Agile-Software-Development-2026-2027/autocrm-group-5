@@ -1,0 +1,74 @@
+<div class="editable-insight" [class.is-editing]="isEditing()">
+  @if (isEditing()) {
+    <textarea
+      #editField
+      class="editable-insight-input"
+      rows="3"
+      [value]="editedText()"
+      [placeholder]="placeholder()"
+      (input)="updateText($event)"
+      (keydown.enter)="onEnterKey($event)"
+      (keydown.escape)="onCancel()"
+      aria-label="Modifica testo"
+    ></textarea>
+
+    <div class="editable-insight-actions is-editing">
+      <app-button
+        text="Annulla"
+        icon="lucideX"
+        ariaLabel="Annulla"
+        backgroundColor="var(--button-secondary-bg)"
+        textColor="var(--button-secondary-color)"
+        hoverBackgroundColor="var(--button-secondary-hover)"
+        borderColor="var(--color-line)"
+        focusColor="var(--button-secondary-focus)"
+        size="small"
+        (onClick)="onCancel()"
+      />
+
+      <app-button
+        text="Salva"
+        icon="lucideCheck"
+        ariaLabel="Salva"
+        backgroundColor="var(--button-primary-bg)"
+        textColor="var(--button-primary-color)"
+        hoverBackgroundColor="var(--button-primary-hover)"
+        borderColor="transparent"
+        focusColor="var(--button-primary-focus)"
+        size="small"
+        [disabled]="!editedText().trim()"
+        (onClick)="onSave()"
+      />
+    </div>
+  } @else {
+    <span class="editable-insight-text">
+      {{ text() }}
+    </span>
+
+    <div class="editable-insight-actions">
+      <app-button
+        icon="lucideEdit2"
+        ariaLabel="Modifica"
+        backgroundColor="var(--button-secondary-bg)"
+        textColor="var(--button-secondary-color)"
+        hoverBackgroundColor="var(--button-secondary-hover)"
+        borderColor="var(--color-line)"
+        focusColor="var(--button-primary-focus)"
+        size="small"
+        (onClick)="startEditing()"
+      />
+
+      <app-button
+        icon="lucideTrash2"
+        ariaLabel="Elimina"
+        backgroundColor="var(--button-danger-bg)"
+        textColor="var(--button-danger-color)"
+        hoverBackgroundColor="var(--button-danger-hover)"
+        borderColor="transparent"
+        focusColor="var(--button-danger-focus)"
+        size="small"
+        (onClick)="onDelete()"
+      />
+    </div>
+  }
+</div>
