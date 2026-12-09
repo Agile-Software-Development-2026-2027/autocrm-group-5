@@ -22,54 +22,6 @@ import { Button } from '../../../../shared/button/button';
 import { Spinner } from '../../../../shared/spinner/spinner';
 import { EditableInsight } from '../../../../shared/editable-insight/editable-insight';
 
-const MOCK_INSIGHTS: Insight[] = [
-  {
-    id: 'mock-ap-1',
-    type: 'ACTION_POINT',
-    text: 'Confermare lo sconto del 10% sul piano annuale',
-  },
-  {
-    id: 'mock-ap-2',
-    type: 'ACTION_POINT',
-    text: 'Allineare il team tecnico sui tempi di integrazione con HubSpot',
-  },
-  {
-    id: 'mock-ap-3',
-    type: 'ACTION_POINT',
-    text: 'Verificare i requisiti di sicurezza richiesti dal cliente prima del rilascio',
-  },
-  {
-    id: 'mock-ap-4',
-    type: 'ACTION_POINT',
-    text: 'Condividere il listino aggiornato per le licenze aggiuntive',
-  },
-  {
-    id: 'mock-ap-5',
-    type: 'ACTION_POINT',
-    text: 'Definire i referenti operativi per la fase di onboarding',
-  },
-  {
-    id: 'mock-task-1',
-    type: 'TASK',
-    text: 'Inviare la proposta aggiornata a Marco Rossi entro venerdì',
-  },
-  {
-    id: 'mock-task-2',
-    type: 'TASK',
-    text: 'Pianificare la call di follow-up per la firma del contratto',
-  },
-  {
-    id: 'mock-task-3',
-    type: 'TASK',
-    text: 'Preparare la documentazione tecnica per l’audit di sicurezza',
-  },
-  {
-    id: 'mock-task-4',
-    type: 'TASK',
-    text: 'Creare il deal di test su HubSpot e associare i contatti',
-  },
-];
-
 @Component({
   imports: [NgIcon, Spinner, EditableInsight, Button],
   providers: [
@@ -111,8 +63,7 @@ export class InsightsPreview {
         return previous?.value ?? items;
       }
 
-      console.log('ok');
-      return items.length > 0 ? items : MOCK_INSIGHTS;
+      return items;
     },
   });
 
