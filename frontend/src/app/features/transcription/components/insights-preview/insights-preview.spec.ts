@@ -149,4 +149,15 @@ describe('InsightsPreview', () => {
     );
     expect(counts()).toEqual(['0', '0']);
   });
+
+  it('disables add buttons when canAddInsights is false', () => {
+    fixture.componentRef.setInput('canAddInsights', false);
+    fixture.detectChanges();
+
+    const buttons = element.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label="Aggiungi action point"], button[aria-label="Aggiungi task"]',
+    );
+    expect(buttons).toHaveLength(2);
+    buttons.forEach((b) => expect(b.disabled).toBe(true));
+  });
 });

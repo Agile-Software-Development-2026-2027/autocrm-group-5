@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  effect,
   input,
   InputSignal,
   linkedSignal,
@@ -43,6 +44,7 @@ export class InsightsPreview {
   readonly insights: InputSignal<Insight[]> = input<Insight[]>([]);
   readonly insightsChange = output<Insight[]>();
 
+  readonly canAddInsights: InputSignal<boolean> = input<boolean>(true);
   protected readonly addingType = signal<InsightType | null>(null);
 
   private readonly editableInsights = linkedSignal<
@@ -67,6 +69,16 @@ export class InsightsPreview {
     },
   });
 
+  constructor() {
+    effect(() => {
+      if (!this.canAddInsights()) {
+        this.addingType.set(null);
+      }
+    });
+  }
+
+  protected readonly isAddDisabled = computed(() => this.isLoading() || !this.canAddInsights());
+
   protected readonly actionPoints = computed(() =>
     this.editableInsights().filter((i) => i.type === 'ACTION_POINT'),
   );
@@ -76,6 +88,7 @@ export class InsightsPreview {
   );
 
   protected startAdd(type: InsightType): void {
+    if (this.isAddDisabled()) return;
     this.addingType.set(type);
   }
 

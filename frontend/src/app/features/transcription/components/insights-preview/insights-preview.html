@@ -46,7 +46,7 @@
             borderColor="var(--color-line)"
             focusColor="var(--button-primary-focus)"
             size="small"
-            [disabled]="isLoading()"
+            [disabled]="isAddDisabled()"
             (onClick)="startAdd('ACTION_POINT')"
           />
         </div>
@@ -100,7 +100,7 @@
             borderColor="var(--color-line)"
             focusColor="var(--button-primary-focus)"
             size="small"
-            [disabled]="isLoading()"
+            [disabled]="isAddDisabled()"
             (onClick)="startAdd('TASK')"
           />
         </div>

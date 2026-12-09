@@ -66,6 +66,11 @@ export class TranscriptReviewPage {
     const s = this.insightsState();
     return s.status === 'error' ? s.message : null;
   });
+
+  protected readonly hasValidTranscript = computed(() => {
+    const text = this.draftText();
+    return text !== null && text.trim().length > 0;
+  });
   // -
 
   private readonly textChanges$ = new Subject<TranscriptSource>();
