@@ -104,7 +104,7 @@ export class TranscriptReviewPage {
     this.destroyRef.onDestroy(() => this.insightsSubscription?.unsubscribe());
   }
 
-  private loadInsights(source: TranscriptSource): void {
+  private loadInsights(source: TranscriptSource, forceExtraction = false): void {
     this.insightsSubscription?.unsubscribe();
 
     if (!source.text.trim()) {
@@ -113,7 +113,12 @@ export class TranscriptReviewPage {
     }
 
     this.insightsState.set({ status: 'loading' });
-    this.insightsSubscription = this.insightApi.processInsights(source.text).subscribe({
+
+    const insights$ = forceExtraction
+      ? this.insightApi.processInsights(source.text, source.id)
+      : this.insightApi.loadOrExtract(source.id, source.text);
+
+    this.insightsSubscription = insights$.subscribe({
       next: (items) => this.insightsState.set({ status: 'success', items }),
       error: (err: HttpErrorResponse) =>
         this.insightsState.set({ status: 'error', message: insightsErrorMessage(err) }),
@@ -195,10 +200,19 @@ export class TranscriptReviewPage {
   }
 
   private onDebouncedTextChange(transcriptSource: TranscriptSource): void {
-    this.loadInsights(transcriptSource);
+    // the text has changed and the saved insights are obsolete, it re-extracts (the backend resaves)
+    this.loadInsights(transcriptSource, true);
   }
 
   protected onInsightsChange(items: Insight[]): void {
     this.insightsState.set({ status: 'success', items });
+
+    const id = this.transcriptId();
+    if (!id) return;
+
+    this.insightApi
+      .saveInsights(id, items)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: (err) => console.error('Salvataggio insight fallito', err) });
   }
 }

@@ -5,7 +5,7 @@ import { TranscriptReviewPage } from './transcript-review-page';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../../../core/config/api-base-url';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Insight } from '../../models/insight';
 import { InsightsApi } from '../../data-access/insight-api';
 import { InsightsPreview } from '../../components/insights-preview/insights-preview';
@@ -22,7 +22,14 @@ describe('TranscriptReviewPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
-        { provide: InsightsApi, useValue: { processInsights: vi.fn().mockReturnValue(of([])) } },
+        {
+          provide: InsightsApi,
+          useValue: {
+            loadOrExtract: vi.fn().mockReturnValue(of([])),
+            processInsights: vi.fn().mockReturnValue(of([])),
+            saveInsights: vi.fn().mockReturnValue(of(undefined)),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -218,11 +225,14 @@ describe('TranscriptReviewPage', () => {
       insightsApiResponses = [];
       insightsApi = TestBed.inject(InsightsApi) as Mocked<InsightsApi>;
 
-      insightsApi.processInsights.mockImplementation(() => {
+      const pendingResponse = () => {
         const response = new Subject<Insight[]>();
         insightsApiResponses.push(response);
         return response;
-      });
+      };
+      insightsApi.loadOrExtract.mockImplementation(pendingResponse);
+      insightsApi.processInsights.mockImplementation(pendingResponse);
+      insightsApi.saveInsights.mockReturnValue(of(undefined));
     });
 
     afterEach(() => {
@@ -250,30 +260,36 @@ describe('TranscriptReviewPage', () => {
       fixture.detectChanges();
     }
 
+    function expectNoBackendCalls(): void {
+      expect(insightsApi.loadOrExtract).not.toHaveBeenCalled();
+      expect(insightsApi.processInsights).not.toHaveBeenCalled();
+    }
+
     describe('when the transcript arrives', () => {
       it('if the transcript is empty, the call to the backend to extract the insights is not made', () => {
         setTranscript({ id: 'job-53', text: '' });
 
-        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+        expectNoBackendCalls();
       });
 
       it('does not call the backend when the transcript is whitespace only', () => {
         setTranscript({ id: 'job-53', text: '   \n  ' });
 
-        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+        expectNoBackendCalls();
       });
 
       it('does not call the backend when there is no transcript', () => {
         setTranscript(null);
 
-        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+        expectNoBackendCalls();
       });
 
-      it('requests the insights with the transcript id and text', () => {
+      it('looks for saved insights, or extracts them, with the transcript id and text', () => {
         setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
 
-        expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('Trascrizione ricevuta.');
+        expect(insightsApi.loadOrExtract).toHaveBeenCalledTimes(1);
+        expect(insightsApi.loadOrExtract).toHaveBeenCalledWith('job-53', 'Trascrizione ricevuta.');
+        expect(insightsApi.processInsights).not.toHaveBeenCalled();
       });
 
       it('shows the loading state while the request is pending', () => {
@@ -302,6 +318,14 @@ describe('TranscriptReviewPage', () => {
         expect(insightsPreview().isLoading()).toBe(false);
         expect(insightsPreview().insights()).toEqual([]);
         expect(insightsPreview().error()).toBeNull();
+      });
+
+      it('does not save anything when the insights are loaded', () => {
+        setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
+
+        respond(0, [actionPoint(), task()]);
+
+        expect(insightsApi.saveInsights).not.toHaveBeenCalled();
       });
 
       it('shows an error when the backend call fails', () => {
@@ -339,21 +363,28 @@ describe('TranscriptReviewPage', () => {
       beforeEach(() => {
         setTranscript({ id: 'job-53', text: 'Testo originale.' });
         respond(0, [actionPoint()]);
+        insightsApi.loadOrExtract.mockClear();
         insightsApi.processInsights.mockClear();
       });
 
       it('does not call the backend before the debounce has elapsed', () => {
         edit('Testo corretto.');
-        vi.advanceTimersByTime(499);
+        vi.advanceTimersByTime(999);
 
-        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+        expectNoBackendCalls();
       });
 
-      it('requests new insights after the debounce with the corrected text', () => {
+      it('forces a new extraction with the corrected text and the transcript id', () => {
         editAndWaitDebounce('Testo corretto.');
 
         expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo corretto.');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo corretto.', 'job-53');
+      });
+
+      it('skips the lookup of the saved insights, which are stale', () => {
+        editAndWaitDebounce('Testo corretto.');
+
+        expect(insightsApi.loadOrExtract).not.toHaveBeenCalled();
       });
 
       it('sends only the last text when the user types several times within the debounce window', () => {
@@ -365,13 +396,13 @@ describe('TranscriptReviewPage', () => {
         vi.advanceTimersByTime(1000);
 
         expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo finale.');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo finale.', 'job-53');
       });
 
       it('sends the trimmed text', () => {
         editAndWaitDebounce('  Testo con spazi.  \n');
 
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo con spazi.');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo con spazi.', 'job-53');
       });
 
       it('does not repeat the request when only whitespace changes', () => {
@@ -399,7 +430,7 @@ describe('TranscriptReviewPage', () => {
       it('does not call the backend and clears the insights when the text is emptied', () => {
         editAndWaitDebounce('');
 
-        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+        expectNoBackendCalls();
         expect(insightsPreview().insights()).toEqual([]);
         expect(insightsPreview().isLoading()).toBe(false);
       });
@@ -413,6 +444,80 @@ describe('TranscriptReviewPage', () => {
         respond(1, [actionPoint()]); // arriva in ritardo, la sottoscrizione è già chiusa
 
         expect(insightsPreview().insights()).toEqual([task()]);
+      });
+    });
+
+    describe('when the user changes the insights', () => {
+      const edited = (): Insight[] => [
+        { id: 'id-action-point', type: 'ACTION_POINT', text: 'action point modificato' },
+      ];
+
+      beforeEach(() => {
+        setTranscript({ id: 'job-53', text: 'Testo originale.' });
+        respond(0, [actionPoint(), task()]);
+        insightsApi.loadOrExtract.mockClear();
+        insightsApi.processInsights.mockClear();
+      });
+
+      it('saves the updated list immediately, with the transcript id and without any debounce', () => {
+        insightsPreview().insightsChange.emit(edited());
+
+        expect(insightsApi.saveInsights).toHaveBeenCalledTimes(1);
+        expect(insightsApi.saveInsights).toHaveBeenCalledWith('job-53', edited());
+      });
+
+      it('saves an empty list when the user deletes every insight', () => {
+        insightsPreview().insightsChange.emit([]);
+
+        expect(insightsApi.saveInsights).toHaveBeenCalledWith('job-53', []);
+      });
+
+      it('saves every change separately', () => {
+        insightsPreview().insightsChange.emit(edited());
+        insightsPreview().insightsChange.emit([]);
+
+        expect(insightsApi.saveInsights).toHaveBeenCalledTimes(2);
+        expect(insightsApi.saveInsights).toHaveBeenLastCalledWith('job-53', []);
+      });
+
+      it('keeps the new list in the preview', () => {
+        insightsPreview().insightsChange.emit(edited());
+        fixture.detectChanges();
+
+        expect(insightsPreview().insights()).toEqual(edited());
+        expect(insightsPreview().error()).toBeNull();
+      });
+
+      it('does not extract again after saving', () => {
+        insightsPreview().insightsChange.emit(edited());
+        vi.advanceTimersByTime(2000);
+
+        expectNoBackendCalls();
+      });
+
+      it('keeps the edit on screen when the save fails', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        insightsApi.saveInsights.mockReturnValue(
+          throwError(() => new HttpErrorResponse({ status: 500 })),
+        );
+
+        insightsPreview().insightsChange.emit(edited());
+        fixture.detectChanges();
+
+        expect(consoleError).toHaveBeenCalled();
+        expect(insightsPreview().insights()).toEqual(edited());
+        expect(insightsPreview().error()).toBeNull();
+      });
+
+      it('does not save when there is no transcript id', () => {
+        setTranscript(null);
+        const page = fixture.componentInstance as unknown as {
+          onInsightsChange(items: Insight[]): void;
+        };
+
+        page.onInsightsChange(edited());
+
+        expect(insightsApi.saveInsights).not.toHaveBeenCalled();
       });
     });
 
@@ -439,12 +544,13 @@ describe('TranscriptReviewPage', () => {
       it('does not request insights after the page is destroyed', () => {
         setTranscript({ id: 'job-53', text: 'Testo originale.' });
         edit('Testo corretto.');
+        insightsApi.loadOrExtract.mockClear();
         insightsApi.processInsights.mockClear();
 
         fixture.destroy();
-        vi.advanceTimersByTime(500);
+        vi.advanceTimersByTime(1000);
 
-        expect(insightsApi.processInsights).not.toHaveBeenCalled();
+        expectNoBackendCalls();
       });
     });
   });

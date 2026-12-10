@@ -39,7 +39,14 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
         provideHttpClientTesting(),
         provideRouter(createAppRoutes(false)),
         { provide: API_BASE_URL, useValue: '/api' },
-        { provide: InsightsApi, useValue: { processInsights: vi.fn().mockReturnValue(of([])) } },
+        {
+          provide: InsightsApi,
+          useValue: {
+            loadOrExtract: vi.fn().mockReturnValue(of([])),
+            processInsights: vi.fn().mockReturnValue(of([])),
+            saveInsights: vi.fn().mockReturnValue(of(undefined)),
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
