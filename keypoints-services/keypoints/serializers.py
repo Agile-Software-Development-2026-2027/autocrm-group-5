@@ -22,8 +22,20 @@ class TranscriptListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 # No ModelSerializer here: there is no model, only input fields to validate.
+class AvailableDealSerializer(serializers.Serializer):
+    id = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
+    name = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
+
+
 class ExtractionRequestSerializer(serializers.Serializer):
     transcript = serializers.CharField(max_length=200_000)
+    availableDeals = serializers.ListSerializer(
+        child=AvailableDealSerializer(),
+        required=False,
+        allow_null=True,
+        allow_empty=True,
+        max_length=500,
+    )
     language = serializers.ChoiceField(
         choices=['auto', 'it', 'en'],
         default='auto',
@@ -62,3 +74,4 @@ class ExtractionResultSerializer(serializers.Serializer):
         allow_null=True,
         default=None,
     )
+    suggestedDeal = serializers.DictField(allow_null=True, required=False, default=None)

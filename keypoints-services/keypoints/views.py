@@ -56,6 +56,7 @@ class ExtractionView(APIView):
             data['language'],
             data.get('meetingTitle') or None,
             data.get('meetingDate'),
+            data.get('availableDeals'),
         )
         return Response(result)
 

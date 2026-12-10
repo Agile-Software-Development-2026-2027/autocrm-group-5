@@ -145,6 +145,45 @@ class ExtractionLlmTests(APITestCase):
         self.assertIn('2026-11-27', user_message)
         self.assertNotIn('Rinnovo ACME', system_prompt)
 
+    def test_suggested_deal_is_returned_only_from_the_available_deals(self, mock_openai):
+        deals = [
+            {'id': 'deal-123', 'name': 'ACME & Sons Renewal'},
+            {'id': 'deal-456', 'name': 'Globex Expansion'},
+        ]
+        result = {
+            **VALID_RESULT,
+            'suggestedDeal': {'dealId': 'deal-123', 'dealName': 'ACME & Sons Renewal'},
+        }
+        mock_openai.return_value = _llm_answer(json.dumps(result))
+
+        response = self._post({
+            'transcript': 'Marco: we should renew the ACME agreement.',
+            'availableDeals': deals,
+        })
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()['suggestedDeal'], {
+            'dealId': 'deal-123', 'dealName': 'ACME & Sons Renewal',
+        })
+        user_message = mock_openai.return_value.chat.completions.create.call_args.kwargs['messages'][1]['content']
+        self.assertIn('ACME &amp; Sons Renewal', user_message)
+        self.assertIn('deal-456', user_message)
+
+    def test_unknown_suggested_deal_is_normalized_to_null(self, mock_openai):
+        result = {
+            **VALID_RESULT,
+            'suggestedDeal': {'dealId': 'not-provided', 'dealName': 'Invented deal'},
+        }
+        mock_openai.return_value = _llm_answer(json.dumps(result))
+
+        response = self._post({
+            'transcript': 'Marco: maybe we should talk again.',
+            'availableDeals': [{'id': 'deal-123', 'name': 'ACME & Sons Renewal'}],
+        })
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.json()['suggestedDeal'])
+
     def test_empty_result_is_a_success(self, mock_openai):
         mock_openai.return_value = _llm_answer(json.dumps({'actionPoints': [], 'tasks': []}))
         response = self._post()
