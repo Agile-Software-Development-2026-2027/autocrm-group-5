@@ -1,6 +1,10 @@
 package it.devmethodologies.meetingingestor.controller;
 
 import it.devmethodologies.meetingingestor.model.TranscriptionJob;
+import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
+import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
+import it.devmethodologies.meetingingestor.model.keypoint.Task;
+import it.devmethodologies.meetingingestor.service.impl.InsightsService;
 import it.devmethodologies.meetingingestor.service.impl.TranscriptionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -8,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -15,20 +20,16 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
-import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
-import it.devmethodologies.meetingingestor.model.keypoint.Task;
-import it.devmethodologies.meetingingestor.service.impl.InsightsService;
 
 @ExtendWith(MockitoExtension.class)
 class TranscriptionControllerTest {
@@ -203,5 +204,50 @@ class TranscriptionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    // SCRUM-132: the edited list is passed to the service and the answer is 200
+    @Test
+    void updateInsightsSavesEditedListAndReturns200() throws Exception {
+        when(insightsService.transcriptExists("job-123")).thenReturn(true);
+
+        mockMvc.perform(put("/api/transcriptions/job-123/insights")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"actionPoints": [{"title": "Edited point"}],
+                                 "tasks": [{"title": "Call the client", "assignee": "Giulia"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(insightsService).updateInsights("job-123",
+                List.of(new ActionPoint("Edited point", null)),
+                List.of(new Task("Call the client", null, "Giulia", null, null)));
+    }
+
+    // SCRUM-132: an unknown transcript gives 404 and nothing is saved
+    @Test
+    void updateInsightsReturns404ForUnknownTranscript() throws Exception {
+        when(insightsService.transcriptExists("missing")).thenReturn(false);
+
+        mockMvc.perform(put("/api/transcriptions/missing/insights")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actionPoints\": [], \"tasks\": []}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Transcript not found."));
+
+        verify(insightsService, never()).updateInsights(any(), any(), any());
+    }
+
+    // SCRUM-132: an item without a title is rejected with 400 and nothing is saved
+    @Test
+    void updateInsightsRejectsItemWithoutTitle() throws Exception {
+        when(insightsService.transcriptExists("job-123")).thenReturn(true);
+
+        mockMvc.perform(put("/api/transcriptions/job-123/insights")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"actionPoints\": [{\"title\": \"  \"}], \"tasks\": []}"))
+                .andExpect(status().isBadRequest());
+
+        verify(insightsService, never()).updateInsights(any(), any(), any());
     }
 }

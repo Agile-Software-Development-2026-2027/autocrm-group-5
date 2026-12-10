@@ -1,6 +1,8 @@
 package it.devmethodologies.meetingingestor.service.impl;
 
 import it.devmethodologies.meetingingestor.entity.TranscriptInsightsEntity;
+import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
+import it.devmethodologies.meetingingestor.model.keypoint.Task;
 import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
 import it.devmethodologies.meetingingestor.repository.TranscriptInsightsRepository;
 import it.devmethodologies.meetingingestor.repository.TranscriptRepository;
@@ -38,6 +40,17 @@ public class InsightsService {
         TranscriptInsightsEntity entity = insights.findById(transcriptId)
                 .orElseGet(() -> new TranscriptInsightsEntity(transcriptId));
         entity.replaceWith(response, Instant.now());
+        insights.save(entity);
+    }
+
+    // SCRUM-132: replaces the saved items with the list edited by the user.
+    // language and model are kept: they describe the extraction, which the user did not change.
+    @Transactional
+    public void updateInsights(String transcriptId, List<ActionPoint> actionPoints, List<Task> tasks) {
+        TranscriptInsightsEntity entity = insights.findById(transcriptId)
+                .orElseGet(() -> new TranscriptInsightsEntity(transcriptId));
+        entity.replaceWith(new ExtractionResponse(actionPoints, tasks, entity.getLanguage(), entity.getModel()),
+                Instant.now());
         insights.save(entity);
     }
 
