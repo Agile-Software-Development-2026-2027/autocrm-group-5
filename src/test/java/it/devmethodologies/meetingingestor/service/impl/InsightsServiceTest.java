@@ -78,6 +78,31 @@ class InsightsServiceTest {
         assertTrue(result.tasks().isEmpty());
     }
 
+    // SCRUM-132: the edited list replaces the saved items in H2
+    @Test
+    void updateInsightsReplacesSavedItems() {
+        service.save("t-1", new ExtractionResponse(
+                List.of(new ActionPoint("AI point 1", null), new ActionPoint("AI point 2", null)),
+                List.of(new Task("AI task", null, null, null, null)),
+                "en", "gemini-3.5-flash-lite"));
+        entityManager.flush();
+        entityManager.clear();
+
+        List<ActionPoint> editedPoints = List.of(new ActionPoint("Edited point", "Fixed by the user"));
+        List<Task> editedTasks = List.of(
+                new Task("Call the client", null, "Giulia", "2026-12-15", "HIGH"),
+                new Task("Send the offer", null, null, null, null));
+        service.updateInsights("t-1", editedPoints, editedTasks);
+        entityManager.flush();
+        entityManager.clear();
+
+        ExtractionResponse saved = service.find("t-1");
+        assertEquals(editedPoints, saved.actionPoints());
+        assertEquals(editedTasks, saved.tasks());
+        assertEquals(1L, countRows("transcript_action_points"));
+        assertEquals(2L, countRows("transcript_tasks"));
+    }
+
     private long countRows(String table) {
         return ((Number) entityManager.getEntityManager()
                 .createNativeQuery("SELECT COUNT(*) FROM " + table)

@@ -10,7 +10,7 @@ backend and the Python microservices.
 | | `POST /api/v1/extractions` | Spring Boot → keypoints-services (Python, internal) |
 | [HubSpot Deals](#hubspot-deals) | `GET /api/hubspot/deals`<br>`POST /api/hubspot/sync` | Angular → Spring Boot |
 | [Transcript List](#sprint-3-transcript-list) | `GET /api/transcriptions` | Angular → Spring Boot |
-
+| [Edit Insights](#edit-insights) | `PUT /api/transcriptions/{jobId}/insights` | Angular → Spring Boot |
 ---
 
 # Sprint 2: Audio Upload & Review
@@ -476,3 +476,28 @@ Returns every stored transcript, newest first.
   ```
 * **Empty Response (200 OK):** `[]` when no transcript is stored.
 
+
+---
+
+# Edit Insights
+
+## 1. Update Insights (SCRUM-132)
+Replaces the saved action points and tasks of a transcript with the list edited by the user (add, change, delete).
+* **Endpoint:** `PUT /api/transcriptions/{jobId}/insights`
+* **Content-Type:** `application/json`
+* **Payload:** the complete edited list. It replaces the saved one; an empty list `[]` deletes all items.
+  ```json
+  {
+    "actionPoints": [ { "title": "string", "description": "string | null" } ],
+    "tasks": [ { "title": "string", "description": "string | null", "assignee": "string | null", "dueDate": "YYYY-MM-DD | null", "priority": "LOW | MEDIUM | HIGH | null" } ]
+  }
+  ```
+* **Success Response (200 OK):** empty body. The saved insights are returned by `GET /api/transcriptions/{jobId}`.
+* **Error Response (404 Not Found):**
+  ```json
+  { "error": "Transcript not found." }
+  ```
+* **Error Response (400 Bad Request):** `actionPoints` or `tasks` is missing, or an item has an empty `title`.
+  ```json
+  { "error": "Every action point and task needs a title." }
+  ```

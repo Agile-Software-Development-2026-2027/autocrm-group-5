@@ -3,7 +3,13 @@ package it.devmethodologies.meetingingestor.controller;
 import it.devmethodologies.meetingingestor.model.JobStatus;
 import it.devmethodologies.meetingingestor.model.TranscriptChannel;
 import it.devmethodologies.meetingingestor.model.TranscriptionJob;
+import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
+import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
+import it.devmethodologies.meetingingestor.model.keypoint.Task;
+import it.devmethodologies.meetingingestor.service.impl.InsightsService;
 import it.devmethodologies.meetingingestor.service.impl.TranscriptionService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,10 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
-import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
-import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
-import it.devmethodologies.meetingingestor.model.keypoint.Task;
-import it.devmethodologies.meetingingestor.service.impl.InsightsService;
+
 @RestController
 @RequestMapping("/api/transcriptions")
 @CrossOrigin(origins = "*")
@@ -45,6 +48,25 @@ public class TranscriptionController {
         }
         return ResponseEntity.ok(StatusResponse.from(job.get(), insightsService.find(jobId)));
     }
+    // SCRUM-132: replaces the saved insights of a transcript with the list edited by the user
+    @PutMapping("/{jobId}/insights")
+    public ResponseEntity<?> updateInsights(@PathVariable String jobId,
+                                            @Valid @RequestBody InsightsUpdateRequest request) {
+        if (!insightsService.transcriptExists(jobId)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Transcript not found."));
+        }
+        if (hasMissingTitle(request)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Every action point and task needs a title."));
+        }
+        insightsService.updateInsights(jobId, request.actionPoints(), request.tasks());
+        return ResponseEntity.ok().build();
+    }
+
+    // An item without a title cannot be stored (title is NOT NULL in the database)
+    private static boolean hasMissingTitle(InsightsUpdateRequest request) {
+        return request.actionPoints().stream().anyMatch(a -> a == null || a.title() == null || a.title().isBlank())
+                || request.tasks().stream().anyMatch(t -> t == null || t.title() == null || t.title().isBlank());
+    }
 
     public record StatusResponse(String jobId, JobStatus status, String transcript,
                                  List<ActionPoint> actionPoints, List<Task> tasks) {
@@ -52,6 +74,9 @@ public class TranscriptionController {
             return new StatusResponse(job.id(), job.status(), job.transcript(),
                     insights.actionPoints(), insights.tasks());
         }
+    }
+    // SCRUM-132: body of PUT /{jobId}/insights, the list edited by the user
+    public record InsightsUpdateRequest(@NotNull List<ActionPoint> actionPoints, @NotNull List<Task> tasks) {
     }
 
     // SCRUM-90: one item of the transcript list (keeps the domain record out of the API)
