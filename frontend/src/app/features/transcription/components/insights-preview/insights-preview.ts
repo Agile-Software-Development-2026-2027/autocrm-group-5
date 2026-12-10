@@ -96,6 +96,12 @@ export class InsightsPreview {
     this.addingType.set(null);
   }
 
+  private emitChange(next: Insight[]): void {
+    if (!this.error() && !this.isLoading()) {
+      this.insightsChange.emit(next);
+    }
+  }
+
   protected onCreateInsight(type: InsightType, text: string): void {
     const newItem: Insight = {
       id: crypto.randomUUID(),
@@ -105,24 +111,18 @@ export class InsightsPreview {
     const next = [newItem, ...this.editableInsights()];
     this.editableInsights.set(next);
     this.addingType.set(null);
-    if (this.insights().length > 0) {
-      this.insightsChange.emit(next);
-    }
+    this.emitChange(next);
   }
 
   protected onEditInsight(id: string, text: string): void {
     const next = this.editableInsights().map((item) => (item.id === id ? { ...item, text } : item));
     this.editableInsights.set(next);
-    if (this.insights().length > 0) {
-      this.insightsChange.emit(next);
-    }
+    this.emitChange(next);
   }
 
   protected onDeleteInsight(id: string): void {
     const next = this.editableInsights().filter((item) => item.id !== id);
     this.editableInsights.set(next);
-    if (this.insights().length > 0) {
-      this.insightsChange.emit(next);
-    }
+    this.emitChange(next);
   }
 }

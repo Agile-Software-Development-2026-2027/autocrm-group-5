@@ -22,6 +22,19 @@ describe('InsightsPreview', () => {
     return Array.from(element.querySelectorAll('.group-count')).map((el) => el.textContent?.trim());
   }
 
+  function collectEmissions(): Insight[][] {
+    const emitted: Insight[][] = [];
+    component.insightsChange.subscribe((items) => emitted.push(items));
+    return emitted;
+  }
+
+  function setInputs(inputs: Record<string, unknown>): void {
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+  }
+
   it('should create', () => {
     expect(component).toBeTruthy();
     expect(component.insights()).toEqual([]);
@@ -46,8 +59,7 @@ describe('InsightsPreview', () => {
   });
 
   it('allows editing and deleting insights and emits insightsChange', () => {
-    const emitted: Insight[][] = [];
-    component.insightsChange.subscribe((items) => emitted.push(items));
+    const emitted = collectEmissions();
 
     const insights: Insight[] = [
       { id: 'ap-0', type: 'ACTION_POINT', text: 'Action point iniziale' },
@@ -87,8 +99,7 @@ describe('InsightsPreview', () => {
   });
 
   it('allows adding a new action point and a new task from the group headers', () => {
-    const emitted: Insight[][] = [];
-    component.insightsChange.subscribe((items) => emitted.push(items));
+    const emitted = collectEmissions();
 
     fixture.componentRef.setInput('insights', [
       { id: 'ap-0', type: 'ACTION_POINT', text: 'Action point esistente' },
@@ -134,6 +145,100 @@ describe('InsightsPreview', () => {
 
     expect(element.querySelector('.task textarea')).toBeNull();
     expect(counts()).toEqual(['2', '1']);
+  });
+
+  it.each([
+    {
+      label: 'action point',
+      type: 'ACTION_POINT',
+      group: '.action-points',
+      addLabel: 'Aggiungi action point',
+      expectedCounts: ['1', '0'],
+    },
+    {
+      label: 'task',
+      type: 'TASK',
+      group: '.task',
+      addLabel: 'Aggiungi task',
+      expectedCounts: ['0', '1'],
+    },
+  ])(
+    'adds a $label when the insights list is empty and emits it',
+    ({ type, group, addLabel, expectedCounts }) => {
+      const emitted = collectEmissions();
+
+      fixture.componentRef.setInput('insights', []);
+      fixture.detectChanges();
+      expect(counts()).toEqual(['0', '0']);
+
+      element.querySelector<HTMLButtonElement>(`button[aria-label="${addLabel}"]`)!.click();
+      fixture.detectChanges();
+
+      const input = element.querySelector<HTMLTextAreaElement>(`${group} textarea`)!;
+      input.value = 'Primo elemento';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+
+      element.querySelector<HTMLButtonElement>(`${group} button[aria-label="Salva"]`)!.click();
+      fixture.detectChanges();
+
+      expect(counts()).toEqual(expectedCounts);
+      expect(element.querySelectorAll(`${group} .insight-item`)).toHaveLength(1);
+      expect(element.textContent).toContain('Primo elemento');
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0]).toEqual([{ id: expect.any(String), type, text: 'Primo elemento' }]);
+    },
+  );
+
+  describe('when there is an error or loading is in progress', () => {
+    const blockingStates = [
+      { label: 'error', inputs: { error: 'Servizio momentaneamente non disponibile.' } },
+      { label: 'loading', inputs: { isLoading: true } },
+    ];
+
+    it.each(blockingStates)('does not emit when creating an insight ($label)', ({ inputs }) => {
+      const emitted = collectEmissions();
+      setInputs({ insights: [] });
+      setInputs(inputs);
+
+      component['onCreateInsight']('ACTION_POINT', 'Inserimento bloccato');
+
+      expect(emitted).toEqual([]);
+    });
+
+    it.each(blockingStates)('does not emit when editing an insight ($label)', ({ inputs }) => {
+      const emitted = collectEmissions();
+      setInputs({ insights: [{ id: 'ap-0', type: 'ACTION_POINT', text: 'Originale' }] });
+      setInputs(inputs);
+
+      component['onEditInsight']('ap-0', 'Modifica bloccata');
+
+      expect(emitted).toEqual([]);
+    });
+
+    it.each(blockingStates)('does not emit when deleting an insight ($label)', ({ inputs }) => {
+      const emitted = collectEmissions();
+      setInputs({ insights: [{ id: 'ap-0', type: 'ACTION_POINT', text: 'Da eliminare' }] });
+      setInputs(inputs);
+
+      component['onDeleteInsight']('ap-0');
+
+      expect(emitted).toEqual([]);
+    });
+
+    it('emits again once the error is cleared and loading is finished', () => {
+      const emitted = collectEmissions();
+      setInputs({ insights: [], error: 'Errore', isLoading: true });
+
+      component['onCreateInsight']('ACTION_POINT', 'Bloccato');
+      expect(emitted).toEqual([]);
+
+      setInputs({ error: null, isLoading: false });
+
+      component['onCreateInsight']('ACTION_POINT', 'Consentito');
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0][0]).toMatchObject({ type: 'ACTION_POINT', text: 'Consentito' });
+    });
   });
 
   it('renders loading and error states', () => {
