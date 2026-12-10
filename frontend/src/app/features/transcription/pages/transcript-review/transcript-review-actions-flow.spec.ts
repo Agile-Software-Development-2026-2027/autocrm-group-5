@@ -34,7 +34,9 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
         {
           provide: InsightsApi,
           useValue: {
+            loadOrExtract: vi.fn().mockReturnValue(of([])),
             processInsights: vi.fn().mockReturnValue(of([])),
+            saveInsights: vi.fn().mockReturnValue(of(undefined)),
           },
         },
       ],
