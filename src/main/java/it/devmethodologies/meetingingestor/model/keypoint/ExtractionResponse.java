@@ -8,4 +8,9 @@ import java.util.List;
 public record ExtractionResponse(List<ActionPoint> actionPoints,
                                  List<Task> tasks,
                                  String language,
-                                 String model) {}
+                                 String model,
+                                 SuggestedDeal suggestedDeal) {
+    public ExtractionResponse(List<ActionPoint> actionPoints, List<Task> tasks, String language, String model) {
+        this(actionPoints, tasks, language, model, null);
+    }
+}

@@ -2,6 +2,7 @@ package it.devmethodologies.meetingingestor.service.impl;
 
 import it.devmethodologies.meetingingestor.model.keypoint.ExtractionRequest;
 import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
+import it.devmethodologies.meetingingestor.model.keypoint.AvailableDeal;
 import it.devmethodologies.meetingingestor.service.impl.KeyPointsService.ExtractionRateLimitedException;
 import it.devmethodologies.meetingingestor.service.impl.KeyPointsService.ExtractionRejectedException;
 import it.devmethodologies.meetingingestor.service.impl.KeyPointsService.KeyPointsUnavailableException;
@@ -16,6 +17,7 @@ import org.springframework.web.client.RestClient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -52,7 +54,8 @@ class KeyPointsServiceExtractionTest {
                   "tasks": [{"title": "Preparare contratto", "description": null,
                              "assignee": "Laura", "dueDate": "2026-11-28", "priority": "HIGH"}],
                   "language": "it",
-                  "model": "gemini-3.5-flash-lite"
+                  "model": "gemini-3.5-flash-lite",
+                  "suggestedDeal": {"dealId": "deal-123", "dealName": "ACME Renewal"}
                 }
                 """;
 
@@ -67,6 +70,25 @@ class KeyPointsServiceExtractionTest {
         assertThat(response.tasks().get(0).assignee()).isEqualTo("Laura");
         assertThat(response.actionPoints().get(0).title()).isEqualTo("Sconto 10% confermato");
         assertThat(response.model()).isEqualTo("gemini-3.5-flash-lite");
+        assertThat(response.suggestedDeal().dealId()).isEqualTo("deal-123");
+        assertThat(response.suggestedDeal().dealName()).isEqualTo("ACME Renewal");
+        server.verify();
+    }
+
+    @Test
+    void extractForwardsAvailableDealsToKeypointsService() {
+        ExtractionRequest request = new ExtractionRequest("Transcript", "it", null, null, null,
+                java.util.List.of(new AvailableDeal("deal-123", "ACME Renewal")));
+        server.expect(requestTo(URL))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"transcript":"Transcript","language":"it","availableDeals":[{"id":"deal-123","name":"ACME Renewal"}]}
+                        """, false))
+                .andRespond(withSuccess("""
+                        {"actionPoints":[],"tasks":[],"language":"it","model":"gemini","suggestedDeal":null}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(service.extract(request).suggestedDeal()).isNull();
         server.verify();
     }
 
