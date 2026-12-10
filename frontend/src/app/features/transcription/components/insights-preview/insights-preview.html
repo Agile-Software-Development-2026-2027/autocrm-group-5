@@ -1,65 +1,137 @@
-<section class="insights-panel">
-  <header>
-    <div>
-      <h2 class="inline-icon-label icon-center">
-        <ng-icon name="lucideSparkles" size="28" aria-hidden="true" />
-        Insights estratti
-      </h2>
-      <small>Action points e task individuati nella trascrizione.</small>
-    </div>
+<section class="insights-panel" aria-labelledby="insights-heading">
+  <header class="panel-header">
+    <h2 id="insights-heading" class="inline-icon-label icon-center">
+      <ng-icon class="header-icon" name="lucideSparkles" size="20" aria-hidden="true" />
+      Insights estratti
+    </h2>
+    <p class="panel-subtitle">Action point e task individuati dalla trascrizione.</p>
   </header>
 
   @if (isLoading()) {
-    <div class="state">
+    <div class="state" role="status">
       <app-spinner
         [addPanel]="true"
         [fontSize]="'13px'"
         [text]="'Aggiornamento degli insights...'"
       />
     </div>
-  }
-  @if (error()) {
+  } @else if (error()) {
     <div class="state error" role="alert">
       <div class="inline-icon-label icon-center">
-        <ng-icon name="lucideOctagonX" size="22" aria-hidden="true" />
+        <ng-icon name="lucideOctagonX" size="18" aria-hidden="true" />
         <strong>Errore</strong>
       </div>
-      <small>{{ error() }}</small>
+      <p class="error-message">{{ error() }}</p>
     </div>
   }
 
-  <section class="group action-points">
-    <h3 class="inline-icon-label icon-center">
-      <ng-icon name="lucidePin" size="22" aria-hidden="true" />
-      Action Points
-    </h3>
-
-    <div class="insights-list-scrollable">
-      @for (actionPoint of actionPoints; track actionPoint.id) {
-        <div class="inline-icon-label icon-top">
-          <ng-icon name="lucideDot" size="24" aria-hidden="true" />
-          <small>{{ actionPoint.text }}</small>
+  <div class="groups">
+    <section class="group action-points" aria-labelledby="action-points-heading">
+      <header class="group-header">
+        <h3 id="action-points-heading" class="inline-icon-label icon-center">
+          <ng-icon class="group-icon" name="lucidePin" size="18" aria-hidden="true" />
+          Action Points
+        </h3>
+        <div class="group-header-actions">
+          <span class="group-count" [class.is-empty]="actionPoints().length === 0">
+            {{ actionPoints().length }}
+          </span>
+          <app-button
+            text="Aggiungi"
+            icon="lucidePlus"
+            ariaLabel="Aggiungi action point"
+            backgroundColor="var(--button-secondary-bg)"
+            textColor="var(--color-brand-dark)"
+            hoverBackgroundColor="var(--button-secondary-hover)"
+            borderColor="var(--color-line)"
+            focusColor="var(--button-primary-focus)"
+            size="small"
+            [disabled]="isAddDisabled()"
+            (onClick)="startAdd('ACTION_POINT')"
+          />
         </div>
-      } @empty {
-        <small>Nessun action point individuato.</small>
-      }
-    </div>
-  </section>
+      </header>
 
-  <section class="group task">
-    <h3 class="inline-icon-label icon-center">
-      <ng-icon name="lucideListTodo" size="24" aria-hidden="true" />
-      Tasks
-    </h3>
-    <div class="insights-list-scrollable">
-      @for (task of tasks; track task.id) {
-        <div class="inline-icon-label icon-top">
-          <ng-icon name="lucideDot" size="24" aria-hidden="true" />
-          <small>{{ task.text }}</small>
+      <div class="insights-list-scrollable">
+        @if (actionPoints().length > 0 || addingType() === 'ACTION_POINT') {
+          <div class="insights-list">
+            @if (addingType() === 'ACTION_POINT') {
+              <app-editable-insight
+                class="insight-item"
+                text=""
+                [initialEditing]="true"
+                placeholder="Scrivi un nuovo action point..."
+                (textChange)="onCreateInsight('ACTION_POINT', $event)"
+                (cancelRequested)="cancelAdd()"
+              />
+            }
+            @for (actionPoint of actionPoints(); track actionPoint.id) {
+              <app-editable-insight
+                class="insight-item"
+                [text]="actionPoint.text"
+                (textChange)="onEditInsight(actionPoint.id, $event)"
+                (deleteRequested)="onDeleteInsight(actionPoint.id)"
+              />
+            }
+          </div>
+        } @else {
+          <p class="empty-message">Nessun action point individuato.</p>
+        }
+      </div>
+    </section>
+
+    <section class="group task" aria-labelledby="tasks-heading">
+      <header class="group-header">
+        <h3 id="tasks-heading" class="inline-icon-label icon-center">
+          <ng-icon class="group-icon" name="lucideListTodo" size="18" aria-hidden="true" />
+          Tasks
+        </h3>
+        <div class="group-header-actions">
+          <span class="group-count" [class.is-empty]="tasks().length === 0">
+            {{ tasks().length }}
+          </span>
+          <app-button
+            text="Aggiungi"
+            icon="lucidePlus"
+            ariaLabel="Aggiungi task"
+            backgroundColor="var(--button-secondary-bg)"
+            textColor="var(--color-brand-dark)"
+            hoverBackgroundColor="var(--button-secondary-hover)"
+            borderColor="var(--color-line)"
+            focusColor="var(--button-primary-focus)"
+            size="small"
+            [disabled]="isAddDisabled()"
+            (onClick)="startAdd('TASK')"
+          />
         </div>
-      } @empty {
-        <small>Nessun task individuato.</small>
-      }
-    </div>
-  </section>
+      </header>
+
+      <div class="insights-list-scrollable">
+        @if (tasks().length > 0 || addingType() === 'TASK') {
+          <div class="insights-list">
+            @if (addingType() === 'TASK') {
+              <app-editable-insight
+                class="insight-item"
+                text=""
+                [initialEditing]="true"
+                placeholder="Scrivi un nuovo task..."
+                (textChange)="onCreateInsight('TASK', $event)"
+                (cancelRequested)="cancelAdd()"
+              />
+            }
+            @for (task of tasks(); track task.id) {
+              <app-editable-insight
+                class="insight-item"
+                [text]="task.text"
+                (textChange)="onEditInsight(task.id, $event)"
+                (deleteRequested)="onDeleteInsight(task.id)"
+              />
+            }
+          </div>
+        } @else {
+          <p class="empty-message">Nessun task individuato.</p>
+        }
+      </div>
+    </section>
+  </div>
 </section>

@@ -1,0 +1,81 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.editable-insight {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+
+  width: 100%;
+  padding: 0.7rem 0;
+
+  background: transparent;
+  color: var(--color-ink);
+}
+
+.editable-insight.is-editing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  margin: 0.25rem 0;
+  padding: 0.65rem;
+  border-radius: 10px;
+  background: var(--color-paper);
+  border: 1px solid color-mix(in srgb, var(--color-brand) 30%, transparent);
+}
+
+.editable-insight-text {
+  flex: 1;
+  min-width: 0;
+  padding-top: 0.15rem;
+
+  overflow-wrap: anywhere;
+
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.48;
+}
+
+.editable-insight-input {
+  width: 100%;
+  min-height: 4.75rem;
+  padding: 0.6rem 0.75rem;
+
+  background: #fdfefb;
+  color: var(--color-ink);
+
+  border: 1.5px solid var(--color-brand);
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  resize: vertical;
+
+  outline: none;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.editable-insight-input:focus {
+  border-color: var(--color-brand-dark);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 15%, transparent);
+}
+
+.editable-insight-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.editable-insight-actions.is-editing {
+  justify-content: flex-end;
+  gap: 0.45rem;
+}

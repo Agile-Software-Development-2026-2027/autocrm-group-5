@@ -41,6 +41,8 @@
         [insights]="insights()"
         [isLoading]="insightsLoading()"
         [error]="insightsError()"
+        [canAddInsights]="hasValidTranscript()"
+        (insightsChange)="onInsightsChange($event)"
       />
     </section>
   </div>

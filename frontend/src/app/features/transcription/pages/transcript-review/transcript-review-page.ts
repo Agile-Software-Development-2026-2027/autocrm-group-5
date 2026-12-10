@@ -66,6 +66,11 @@ export class TranscriptReviewPage {
     const s = this.insightsState();
     return s.status === 'error' ? s.message : null;
   });
+
+  protected readonly hasValidTranscript = computed(() => {
+    const text = this.draftText();
+    return text !== null && text.trim().length > 0;
+  });
   // -
 
   private readonly textChanges$ = new Subject<TranscriptSource>();
@@ -101,7 +106,7 @@ export class TranscriptReviewPage {
 
   private loadInsights(source: TranscriptSource): void {
     this.insightsSubscription?.unsubscribe();
-    
+
     if (!source.text.trim()) {
       this.insightsState.set({ status: 'idle' });
       return;
@@ -191,5 +196,9 @@ export class TranscriptReviewPage {
 
   private onDebouncedTextChange(transcriptSource: TranscriptSource): void {
     this.loadInsights(transcriptSource);
+  }
+
+  protected onInsightsChange(items: Insight[]): void {
+    this.insightsState.set({ status: 'success', items });
   }
 }
