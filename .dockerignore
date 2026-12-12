@@ -1,0 +1,12 @@
+.git
+.idea
+.vscode
+.github
+docs
+target
+data
+.env
+*.env
+frontend
+keypoints-services
+transcription-service
