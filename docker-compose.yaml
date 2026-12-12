@@ -1,0 +1,55 @@
+services:
+  backend:
+    build: .
+    image: autocrm/backend:1.0
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      TRANSCRIPTION_SERVICE_URL: http://transcription:8000
+      KEYPOINTS_SERVICE_URL: http://keypoints:8701
+    volumes:
+      - backend-data:/app/data
+    depends_on:
+      - transcription
+      - keypoints
+    restart: unless-stopped
+
+  transcription:
+    build: ./transcription-service
+    image: autocrm/transcription:1.0
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      TRANSCRIPTION_MODELS_DIR: /models
+    volumes:
+      - whisper-models:/models
+    restart: unless-stopped
+
+  keypoints:
+    build: ./keypoints-services
+    image: autocrm/keypoints:1.0
+    ports:
+      - "8701:8701"
+    env_file: .env
+    environment:
+      DJANGO_ALLOWED_HOSTS: keypoints,localhost,127.0.0.1
+      DJANGO_DB_PATH: /app/data/db.sqlite3
+    volumes:
+      - keypoints-data:/app/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: autocrm/frontend:1.0
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  backend-data:
+  keypoints-data:
+  whisper-models:

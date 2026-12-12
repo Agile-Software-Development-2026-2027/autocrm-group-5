@@ -1,0 +1,9 @@
+.venv
+**/__pycache__
+**/*.pyc
+src/transcription_service/models
+tests
+.env
+*.env
+.pytest_cache
+.coverage

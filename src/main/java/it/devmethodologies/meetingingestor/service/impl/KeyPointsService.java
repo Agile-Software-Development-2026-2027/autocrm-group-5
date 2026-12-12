@@ -7,6 +7,7 @@ import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.BufferingClientHttpRequestFactory;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -42,7 +43,11 @@ public class KeyPointsService {
             simple.setConnectTimeout(Duration.ofSeconds(5));
             simple.setReadTimeout(Duration.ofSeconds(180));
             BufferingClientHttpRequestFactory factory = new BufferingClientHttpRequestFactory(simple);
-            this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        this.restClient = RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(factory)
+                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+                .build();
             this.apiKey = apiKey;
     }
 
