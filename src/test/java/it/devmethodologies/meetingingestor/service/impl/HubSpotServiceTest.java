@@ -45,6 +45,9 @@ class HubSpotServiceTest {
     private static final String SEARCH_URL = "https://api.hubapi.com/crm/v3/objects/deals/search";
     private static final String NOTES_URL = "https://api.hubapi.com/crm/v3/objects/notes";
     private static final String TASKS_URL = "https://api.hubapi.com/crm/v3/objects/tasks";
+    // Fixed "today" (20 November 2026) so the due dates used below are not in the past
+    private static final java.time.Clock TODAY =
+            java.time.Clock.fixed(java.time.Instant.parse("2026-11-20T10:00:00Z"), java.time.ZoneOffset.UTC);
 
     @Mock
     private RestTemplate restTemplate;
@@ -56,7 +59,7 @@ class HubSpotServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new HubSpotService(restTemplate, "test-token", new HubSpotTaskMapper(), insightsService);
+        service = new HubSpotService(restTemplate, "test-token", new HubSpotTaskMapper(TODAY), insightsService);
     }
 
     // SCRUM-112: saved action points go into the Note (214), saved tasks become Tasks (216), same deal
@@ -453,6 +456,24 @@ class HubSpotServiceTest {
         Map<String, Object> type = asMap(asList(association.get("types")).get(0));
         assertEquals("HUBSPOT_DEFINED", type.get("associationCategory"));
         assertEquals(216, ((Number) type.get("associationTypeId")).intValue());
+    }
+
+    // A due date in the past (e.g. a year guessed by the LLM) is replaced by the default: now + 1 day
+    @Test
+    void pastDueDateUsesTheDefaultDueDate() {
+        HubSpotTaskMapper mapper = new HubSpotTaskMapper(TODAY);
+
+        Map<String, Object> past = asMap(mapper.mapToHubSpotTasks(
+                List.of(Map.of("title", "Send contract", "dueDate", "2020-11-28")), "deal-42", null)
+                .get(0).get("properties"));
+        Map<String, Object> today = asMap(mapper.mapToHubSpotTasks(
+                List.of(Map.of("title", "Send contract", "dueDate", "2026-11-20")), "deal-42", null)
+                .get(0).get("properties"));
+
+        assertEquals(TODAY.instant().plusSeconds(24 * 60 * 60).toEpochMilli(),
+                ((Number) past.get("hs_timestamp")).longValue());
+        assertEquals(java.time.Instant.parse("2026-11-20T00:00:00Z").toEpochMilli(),
+                ((Number) today.get("hs_timestamp")).longValue());
     }
 
     @Test

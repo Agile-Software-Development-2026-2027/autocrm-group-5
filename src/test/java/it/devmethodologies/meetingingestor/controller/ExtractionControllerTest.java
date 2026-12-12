@@ -1,6 +1,7 @@
 package it.devmethodologies.meetingingestor.controller;
 
 import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
+import it.devmethodologies.meetingingestor.model.keypoint.ExtractionRequest;
 import it.devmethodologies.meetingingestor.model.keypoint.ExtractionResponse;
 import it.devmethodologies.meetingingestor.model.keypoint.Task;
 import it.devmethodologies.meetingingestor.service.impl.InsightsService;
@@ -11,6 +12,7 @@ import it.devmethodologies.meetingingestor.service.impl.KeyPointsService.KeyPoin
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -18,7 +20,11 @@ import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -30,6 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ExtractionControllerTest {
 
     private static final String URL = "/api/extractions";
+    // 12 December 2026 in Italy
+    private static final Clock TODAY = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneId.of("Europe/Rome"));
 
     @Mock
     private KeyPointsService keyPointsService;
@@ -40,7 +48,7 @@ class ExtractionControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new ExtractionController(keyPointsService, insightsService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new ExtractionController(keyPointsService, insightsService, TODAY))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter())
                 .build();
     }
@@ -185,5 +193,51 @@ class ExtractionControllerTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("extraction_unavailable"))
                 .andExpect(jsonPath("$.error").value("The extraction service is not available."));
+    }
+
+    // Without a meeting date, the transcript creation day (Italian calendar) is sent to the LLM
+    @Test
+    void transcriptCreationDayIsTheMeetingDateWhenNoneIsSent() throws Exception {
+        when(insightsService.transcriptExists("t-1")).thenReturn(true);
+        // 23:30 UTC on 10 March is already 11 March in Italy
+        when(insightsService.transcriptCreatedAt("t-1")).thenReturn(Optional.of(Instant.parse("2026-03-10T23:30:00Z")));
+        when(keyPointsService.extract(any())).thenReturn(
+                new ExtractionResponse(List.of(), List.of(), "en", "gemini-3.5-flash-lite"));
+
+        send("{\"transcript\":\"Marco: send the contract by Friday.\",\"transcriptId\":\"t-1\"}")
+                .andExpect(status().isOk());
+
+        assertMeetingDateSent("2026-03-11");
+    }
+
+    // Without a meeting date and a stored transcript, today is sent to the LLM
+    @Test
+    void todayIsTheMeetingDateWithoutTranscriptId() throws Exception {
+        when(keyPointsService.extract(any())).thenReturn(
+                new ExtractionResponse(List.of(), List.of(), "en", "gemini-3.5-flash-lite"));
+
+        send("{\"transcript\":\"Marco: send the contract by Friday.\"}")
+                .andExpect(status().isOk());
+
+        assertMeetingDateSent("2026-12-12");
+    }
+
+    // A meeting date sent by the caller is kept
+    @Test
+    void meetingDateSentByTheCallerIsKept() throws Exception {
+        when(keyPointsService.extract(any())).thenReturn(
+                new ExtractionResponse(List.of(), List.of(), "en", "gemini-3.5-flash-lite"));
+
+        send("{\"transcript\":\"Marco: send the contract by Friday.\",\"meetingDate\":\"2026-05-04\"}")
+                .andExpect(status().isOk());
+
+        assertMeetingDateSent("2026-05-04");
+        verify(insightsService, never()).transcriptCreatedAt(any());
+    }
+
+    private void assertMeetingDateSent(String expected) {
+        ArgumentCaptor<ExtractionRequest> sent = ArgumentCaptor.forClass(ExtractionRequest.class);
+        verify(keyPointsService).extract(sent.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(expected, sent.getValue().meetingDate());
     }
 }
