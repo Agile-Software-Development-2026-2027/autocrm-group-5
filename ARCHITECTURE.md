@@ -1,40 +1,119 @@
-# AutoCRM - Architecture & System Design 
+# AutoCRM architecture
 
-## Project Context
-AutoCRM is a custom middleware system designed to eliminate manual data entry in [HubSpot](https://www.hubspot.com/) CRM for the company Revelis. It is meant to automate the workflow between sales calls and the CRM by leveraging [Fireflies.ai](https://fireflies.ai/) to capture meeting calls transcriptions, and an AI agent (Large Language Model) to extract actionable business insights (such as deal stage updates, meeting notes, and task assignments), which are then automatically synchronized to [HubSpot](https://www.hubspot.com/).
+## Purpose
 
-## Architectural design 
+AutoCRM helps a sales team move meeting content into HubSpot with less manual data entry. The application ingests Fireflies transcripts or transcribes uploaded audio, stores transcripts for review, extracts editable action points and tasks, and lets a user sync the reviewed content to a selected HubSpot Deal.
 
-The system we have thought to implement, follows an event-driven architecture designed to avoid unnecessary API polling and ensure near real-time updates. The responsibilities rely both on a core backend and an AI microservice, detailed as follows:
+This document describes the implementation in the repository as of the `SCRUM-127-Final-E2E` branch. It distinguishes implemented service behavior from UI and live-account behavior that still needs validation.
 
-* **Spring Boot (Java) Backend:** Acts as the public webhook endpoint to receive notifications from [Fireflies.ai](https://fireflies.ai/) (`meeting.transcribed`), verifies the HMAC security signature, queries the GraphQL API to retrieve the raw transcript, securely stores the data in the system database (for backup and audit purposes), and arranges the final REST API calls to populate the [HubSpot](https://www.hubspot.com/) Data Model.
+## Runtime topology
 
-* **Python Microservice:** Dedicated exclusively to AI and Natural Language Processing (NLP). It receives the raw transcript from the Java backend, formulates the prompt, interacts with the LLM (e.g., OpenAI/Anthropic) to extract structured data, and returns a strictly validated JSON payload mapped to the CRM entities (Contacts, Deals, Notes, Tasks).
+`docker-compose.yaml` builds and runs four services:
 
-## System Flow (Sequence Diagram)
+| Service | Implementation | Responsibility | Port |
+| --- | --- | --- | ---: |
+| `frontend` | Angular, served by Nginx | Upload/review UI, Unified Inbox, API proxy | 4200 |
+| `backend` | Spring Boot / Java | REST API, Fireflies webhook and transcript retrieval, H2 transcript store, insight orchestration, HubSpot calls | 8080 |
+| `transcription` | Python service | Audio-to-text processing | 8000 |
+| `keypoints` | Django / Python | LLM-assisted action point and task extraction | 8701 |
+
+The frontend depends on the backend. The backend calls the transcription and keypoints services using their Compose service names. The backend also calls Fireflies and HubSpot over HTTPS. Fireflies webhook delivery requires an externally reachable HTTPS endpoint; local development can provide one with a tunnel such as ngrok.
 
 ```mermaid
-sequenceDiagram
-    participant GM as Google Meet
-    participant FAI as Fireflies.ai
-    participant SB as Backend (Spring Boot)
-    participant DB as System Database
-    participant PY as AI Microservice (Python)
-    participant LLM as LLM Provider
-    participant HS as HubSpot CRM
-
-    GM->>FAI: Automatic call recording (Bot auto-join)
-    FAI-->>SB: Webhook Event: meeting.transcribed (HMAC signed)
-    SB->>SB: Verify X-Hub-Signature
-    SB->>FAI: GraphQL Request to retrieve raw transcript
-    FAI-->>SB: Return raw transcript
-    SB->>DB: Store raw transcript and metadata
-    SB->>PY: Forward transcript text for analysis
-    PY->>LLM: Send Prompt (Extract Tasks, Notes, Deal Status)
-    LLM-->>PY: Return raw AI output
-    PY->>PY: Parse and validate into structured JSON
-    PY-->>SB: Return validated JSON payload
-    SB->>SB: Map JSON to HubSpot CRM Data Model
-    SB->>HS: REST API POST/PATCH (Update Deal, Create Tasks)
-    HS-->>SB: Confirm successful CRM update
+flowchart LR
+    User[User] --> UI[Angular UI / Nginx :4200]
+    UI --> API[Spring Boot API :8080]
+    FAI[Fireflies.ai] -->|signed meeting.transcribed webhook| API
+    API -->|GraphQL transcript lookup| FAI
+    API --> DB[(H2 file DB<br/>backend-data volume)]
+    API -->|manual audio upload| TS[Transcription service :8000]
+    API -->|transcript + available Deals| KP[Keypoints Django :8701]
+    KP --> LLM[Configured LLM API]
+    UI -->|review and save edits| API
+    API -->|Deal lookup, Note and Task create| HS[HubSpot CRM]
+    TS --> TM[(Whisper model cache<br/>whisper-models volume)]
+    KP --> KDB[(Keypoints data<br/>keypoints-data volume)]
 ```
+
+## Data flows
+
+### Fireflies transcript
+
+1. Fireflies posts a `meeting.transcribed` event to the Spring Boot webhook endpoint.
+2. The backend validates the configured webhook signature and fetches transcript details from the Fireflies GraphQL API.
+3. The backend saves the transcript and meeting metadata in its H2 database and makes it available in the transcript list.
+4. The user can open the transcript, review its text, request insights, and sync reviewed content to HubSpot.
+
+### Manual audio upload
+
+1. The user selects an accepted audio file in the Angular Audio Upload screen.
+2. The frontend posts the file to the backend. The backend checks the extension and size and submits it to the transcription service.
+3. The transcription service processes the audio; the frontend waits for the result and opens Transcript Review.
+4. The transcript is stored by the backend and appears in the Unified Inbox.
+
+The current upload page does **not** show or enforce a GDPR consent checkbox. A live manual-upload scenario cannot be described as satisfying a consent step until that control exists and has been verified.
+
+### Insight extraction and review
+
+1. The backend sends transcript text and available Deal context to the keypoints service.
+2. The keypoints service calls the configured LLM provider and validates the returned action points, tasks, and optional suggested Deal against the available Deal list.
+3. The backend persists the extracted insight data. The user can add, edit, or remove insight items in the review side panel; edited lists are sent to the backend and saved against the transcript.
+
+The extraction contract includes an optional suggested Deal, but the current frontend review UI does not render a Suggested Deal box. Deal selection for sync is handled by the review actions control.
+
+### HubSpot sync
+
+1. The user selects a Deal and submits the reviewed transcript from the review actions.
+2. The backend resolves a Deal by exact name or numeric ID.
+3. It creates a HubSpot Note associated with that Deal using association type `214`. The Note contains the transcript text and, when present, the action points.
+4. It creates one native HubSpot Task per reviewed task item, associated with the Deal using association type `216`. Task failures are reported separately and do not roll back an already-created Note.
+
+In the current implementation, action points are written into the Note; they are **not** turned into HubSpot Tasks. Only items in the Tasks list become native Tasks. HubSpot writes have been verified in code and mocked/unit tests in the repository, but require a live account run to establish actual Deal, Note, and Task IDs.
+
+## Persistence
+
+| Data | Store | Compose volume |
+| --- | --- | --- |
+| Transcript jobs and transcript text | H2 file database at `./data/autocrm` inside the backend container | `backend-data` mounted at `/app/data` |
+| Extracted and edited insights | Keypoints service database at `/app/data/db.sqlite3` | `keypoints-data` mounted at `/app/data` |
+| Downloaded transcription models | Model directory `/models` | `whisper-models` mounted at `/models` |
+
+Container replacement preserves these named volumes. Removing the Compose volumes deletes the corresponding persisted data. Uploaded audio is staged for processing; the persistent transcript and insight records are separate from that temporary upload file.
+
+## Configuration and trust boundaries
+
+- `.env.example` lists local settings and placeholder values. Create `.env` for real credentials; do not commit it.
+- The backend uses `HUBSPOT_API_TOKEN` for Deal lookup, Notes, and Tasks.
+- Fireflies ingestion uses `FIREFLIES_API_KEY` and `FIREFLIES_WEBHOOK_SIGNING_SECRET`.
+- Insight extraction uses the configured LLM endpoint/model and shared service API keys.
+- The transcription service and keypoints service are internal Compose dependencies. Their API keys should be configured consistently with the backend.
+- Transcripts and uploaded recordings may contain personal data. Use recordings only with the appropriate authorization and keep credentials and demo evidence out of source control.
+
+## Starting the system
+
+After creating and configuring `.env`, build and start the complete stack from the repository root:
+
+```sh
+docker compose up --build
+```
+
+The web app is available at [http://localhost:4200](http://localhost:4200). The complete setup walkthrough and user flow are in [README.md](README.md); the webhook tunnel setup is in [docs/fireflieswebhook-and-ngrok-config.md](docs/fireflieswebhook-and-ngrok-config.md).
+
+## CI workflows
+
+The repository defines three GitHub Actions workflows:
+
+- `ci.yml`: Maven verification, transcription-service pytest, and keypoints Django tests.
+- `frontend-ci.yml`: Angular Vitest/HTTP-mock tests and production build.
+- `docker-ci.yml`: Compose configuration validation and image builds.
+
+Workflow definitions show what CI runs; consult GitHub Actions for the latest run result. A successful local source review is not a substitute for a green run or live end-to-end HubSpot verification.
+
+## SCRUM-127 live verification still needed
+
+- Run the complete stack using the requested Compose command and record the actual output/environment.
+- Exercise a real Fireflies transcript and a manual audio upload; verify Unified Inbox visibility and persistence after restarting containers.
+- Add and verify the GDPR consent checkbox before claiming the manual upload scenario meets the requested flow.
+- Add and verify the Suggested Deal panel in the review UI if it remains an acceptance requirement.
+- Confirm whether action points should remain in the Note (current behavior) or also become native HubSpot Tasks (literal Jira acceptance wording).
+- On the agreed shared-account Deal, verify the Note body, task contents, associations, and returned IDs in HubSpot; attach screenshots and IDs to [the E2E report](docs/E2E_TEST_REPORT_S4.md).
