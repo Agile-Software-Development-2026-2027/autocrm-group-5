@@ -1,5 +1,6 @@
 package it.devmethodologies.meetingingestor.service.impl;
 
+import it.devmethodologies.meetingingestor.entity.TranscriptEntity;
 import it.devmethodologies.meetingingestor.entity.TranscriptInsightsEntity;
 import it.devmethodologies.meetingingestor.model.keypoint.ActionPoint;
 import it.devmethodologies.meetingingestor.model.keypoint.Task;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class InsightsService {
@@ -65,5 +67,11 @@ public class InsightsService {
     @Transactional(readOnly = true)
     public boolean transcriptExists(String transcriptId) {
         return transcripts.existsById(transcriptId);
+    }
+
+    // When the transcript was created, if it is stored: used as the meeting date for the extraction.
+    @Transactional(readOnly = true)
+    public Optional<Instant> transcriptCreatedAt(String transcriptId) {
+        return transcripts.findById(transcriptId).map(TranscriptEntity::getCreatedAt);
     }
 }

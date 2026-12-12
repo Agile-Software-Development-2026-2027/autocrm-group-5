@@ -24,4 +24,9 @@ public record ExtractionRequest(
         public ExtractionRequest(String transcript, String language, String meetingTitle, String meetingDate) {
                 this(transcript, language, meetingTitle, meetingDate, null, null);
         }
+
+        /** Same request with another meeting date (the LLM uses it to resolve dates without a year). */
+        public ExtractionRequest withMeetingDate(String date) {
+                return new ExtractionRequest(transcript, language, meetingTitle, date, transcriptId, availableDeals);
+        }
 }

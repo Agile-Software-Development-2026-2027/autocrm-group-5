@@ -103,6 +103,13 @@ class InsightsServiceTest {
         assertEquals(2L, countRows("transcript_tasks"));
     }
 
+    // The creation time of a stored transcript is returned (used as the meeting date of the extraction)
+    @Test
+    void transcriptCreatedAtIsReturnedForStoredTranscriptsOnly() {
+        assertTrue(service.transcriptCreatedAt("t-1").isPresent());
+        assertTrue(service.transcriptCreatedAt("missing").isEmpty());
+    }
+
     private long countRows(String table) {
         return ((Number) entityManager.getEntityManager()
                 .createNativeQuery("SELECT COUNT(*) FROM " + table)
