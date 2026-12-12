@@ -71,19 +71,17 @@ Synthetic transcripts can be used for a clearly labeled local rehearsal, but the
 | Screenshots | Pending under `docs/evidence/s4/` |
 | CI run URLs and results | Pending |
 
-## Recent merged implementation PRs reviewed from local `main` history
+## Functionality implemented in the current build
 
-The checkout's `main` points to commit `652c99c` (PR #44). The following recent PR commits are present in local history and their changed areas were reviewed:
+The current application includes these capabilities relevant to the demo:
 
-| PR | Change visible in local history | Relevance to SCRUM-127 |
-| --- | --- | --- |
-| [#39](https://github.com/Agile-Software-Development-2026-2027/autocrm-group-5/pull/39) | Action points are written in the HubSpot Note; task items remain native HubSpot Tasks. | Defines the current Note/Task behavior and the acceptance wording mismatch. |
-| [#40](https://github.com/Agile-Software-Development-2026-2027/autocrm-group-5/pull/40) | Containerizes the full stack and adds Docker Compose build validation. | Provides the all-in-one Docker startup path. |
-| [#41](https://github.com/Agile-Software-Development-2026-2027/autocrm-group-5/pull/41) | Fixes task due-date year handling in extraction and sync. | Relevant to task correctness. |
-| [#43](https://github.com/Agile-Software-Development-2026-2027/autocrm-group-5/pull/43) | Displays task due dates in the review UI. | Makes due dates visible before sync. |
-| [#44](https://github.com/Agile-Software-Development-2026-2027/autocrm-group-5/pull/44) | Preserves past due dates when syncing tasks after a merge regression. | Follow-up fix to task due-date behavior. |
+- Docker Compose starts the Angular frontend, Spring Boot backend, transcription service, and keypoints service together.
+- Fireflies transcripts and manually uploaded audio are supported as transcript sources. Saved transcripts are listed in the Unified Inbox and persisted in application data volumes.
+- The review flow supports transcript editing and extracting, adding, editing, or removing action points and tasks. Edited insight data is saved against its transcript; task due dates are supported.
+- The keypoints backend can return an optional Suggested Deal, although the current review UI does not show a Suggested Deal box.
+- HubSpot sync associates a Note containing the transcript and action points with the selected Deal (`214`) and creates native HubSpot Tasks for task items (`216`). Action points currently remain in the Note rather than becoming Tasks themselves.
 
-Related earlier changes in the local history include #33 (persist extracted insights), #34 (sync saved insights), #36 (suggested Deal in the keypoints backend response), #37 (save edited insights), and #38 (connect insights to the frontend). The PR #36 backend support should not be confused with a visible Suggested Deal UI, which is not present in the current frontend review page. This review used the local merged commit history and source; current GitHub review threads and latest Actions status were not available here.
+These are capabilities found in the repository code; the pending live run and evidence above are still needed to confirm the full Docker and shared-account workflow. The report focuses on implemented functionality rather than listing individual pull requests.
 
 ## Automated test and CI status
 
@@ -97,4 +95,4 @@ The current green/red state must be read from GitHub Actions. A local workflow f
 
 ## Prior report context
 
-`docs/E2E_TEST_REPORT_S3.md` records a December 2, 2026 Sprint 3 run against a different Deal and predates the saved-insight sync, Docker Compose stack, and due-date fixes listed above. It is useful historical context but does not establish SCRUM-127 Sprint 4 acceptance.
+`docs/E2E_TEST_REPORT_S3.md` records a December 2, 2026 Sprint 3 run against a different Deal and predates some functionality summarized above. It is useful historical context but does not establish SCRUM-127 Sprint 4 acceptance.
