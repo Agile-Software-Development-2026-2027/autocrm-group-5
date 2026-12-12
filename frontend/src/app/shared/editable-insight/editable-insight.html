@@ -41,9 +41,17 @@
       />
     </div>
   } @else {
-    <span class="editable-insight-text">
-      {{ text() }}
-    </span>
+    <div class="editable-insight-body">
+      <span class="editable-insight-text">
+        {{ text() }}
+      </span>
+      @if (showDueDate()) {
+        <span class="editable-insight-due" [class.is-missing]="!dueDate()">
+          <ng-icon name="lucideCalendar" size="13" aria-hidden="true" />
+          {{ dueDateLabel() }}
+        </span>
+      }
+    </div>
 
     <div class="editable-insight-actions">
       <app-button

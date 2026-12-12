@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   effect,
   ElementRef,
   input,
@@ -11,19 +12,20 @@ import {
 
 import { Button } from '../button/button';
 
-import { provideIcons } from '@ng-icons/core';
-import { lucideEdit2, lucideTrash2, lucideCheck, lucideX } from '@ng-icons/lucide';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEdit2, lucideTrash2, lucideCheck, lucideX, lucideCalendar } from '@ng-icons/lucide';
 
 @Component({
   selector: 'app-editable-insight',
   standalone: true,
-  imports: [Button],
+  imports: [Button, NgIcon],
   providers: [
     provideIcons({
       lucideEdit2,
       lucideTrash2,
       lucideCheck,
       lucideX,
+      lucideCalendar,
     }),
   ],
   styleUrl: './editable-insight.css',
@@ -34,6 +36,17 @@ export class EditableInsight implements OnInit {
   placeholder = input('');
   textChange = output<string>();
   initialEditing = input(false);
+  /** Shows the due date line (tasks only); dueDate is YYYY-MM-DD or null. */
+  showDueDate = input(false);
+  dueDate = input<string | null | undefined>(null);
+
+  /** 2026-12-09 -> 09/12/2026, without Date() so no timezone can shift the day. */
+  readonly dueDateLabel = computed(() => {
+    const value = this.dueDate()?.trim();
+    if (!value) return 'Nessuna scadenza';
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    return `Scadenza: ${match ? `${match[3]}/${match[2]}/${match[1]}` : value}`;
+  });
 
   deleteRequested = output<void>();
   cancelRequested = output<void>();

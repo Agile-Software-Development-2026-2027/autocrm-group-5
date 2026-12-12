@@ -28,8 +28,30 @@
   border: 1px solid color-mix(in srgb, var(--color-brand) 30%, transparent);
 }
 
-.editable-insight-text {
+.editable-insight-body {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.editable-insight-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-brand-dark);
+}
+
+.editable-insight-due.is-missing {
+  color: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  font-style: italic;
+}
+
+.editable-insight-text {
   min-width: 0;
   padding-top: 0.15rem;
 
