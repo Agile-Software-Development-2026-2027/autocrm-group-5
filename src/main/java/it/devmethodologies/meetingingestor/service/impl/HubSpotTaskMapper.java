@@ -86,11 +86,7 @@ public class HubSpotTaskMapper {
     private long timestampMillis(Object dueDate) {
         if (dueDate != null && !dueDate.toString().isBlank()) {
             try {
-                LocalDate date = LocalDate.parse(dueDate.toString());
-                // A date before today is a wrong extraction (e.g. a guessed year): use the default.
-                if (!date.isBefore(LocalDate.now(clock.withZone(ZoneOffset.UTC)))) {
-                    return date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
-                }
+                return LocalDate.parse(dueDate.toString()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
             } catch (DateTimeParseException ignored) {
                 // Invalid or absent due dates use the same safe default.
             }
