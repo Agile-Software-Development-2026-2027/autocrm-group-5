@@ -58,6 +58,22 @@ describe('InsightsPreview', () => {
     expect(element.textContent).toContain('Inviare contratto firmato');
   });
 
+  it('shows the due date of each task and none for action points', () => {
+    setInputs({
+      insights: [
+        { id: 'ap-0', type: 'ACTION_POINT', text: 'Confermare sconto 10%' },
+        { id: 'task-0', type: 'TASK', text: 'Inviare preventivo', dueDate: '2026-12-09' },
+        { id: 'task-1', type: 'TASK', text: 'Scrivere guida utenti', dueDate: null },
+      ] satisfies Insight[],
+    });
+
+    const taskDates = Array.from(element.querySelectorAll('.task .editable-insight-due')).map((el) =>
+      el.textContent?.trim(),
+    );
+    expect(taskDates).toEqual(['Scadenza: 09/12/2026', 'Nessuna scadenza']);
+    expect(element.querySelectorAll('.action-points .editable-insight-due')).toHaveLength(0);
+  });
+
   it('allows editing and deleting insights and emits insightsChange', () => {
     const emitted = collectEmissions();
 

@@ -77,4 +77,32 @@ describe('EditableRow', () => {
 
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
+
+  function dueDateText(): string | undefined {
+    return element.querySelector('.editable-insight-due')?.textContent?.trim();
+  }
+
+  it('does not show a due date unless asked', () => {
+    fixture.componentRef.setInput('dueDate', '2026-12-09');
+    fixture.detectChanges();
+
+    expect(dueDateText()).toBeUndefined();
+  });
+
+  it('shows the due date as dd/mm/yyyy', () => {
+    fixture.componentRef.setInput('showDueDate', true);
+    fixture.componentRef.setInput('dueDate', '2026-12-09');
+    fixture.detectChanges();
+
+    expect(dueDateText()).toBe('Scadenza: 09/12/2026');
+  });
+
+  it('says there is no due date when it is missing', () => {
+    fixture.componentRef.setInput('showDueDate', true);
+    fixture.componentRef.setInput('dueDate', null);
+    fixture.detectChanges();
+
+    expect(dueDateText()).toBe('Nessuna scadenza');
+    expect(element.querySelector('.editable-insight-due')!.classList).toContain('is-missing');
+  });
 });
