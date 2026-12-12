@@ -167,8 +167,9 @@ public class HubSpotService {
     /**
      * SCRUM-101: Looks up the target deal and creates an associated Note (associationTypeId: 214)
      * for each transcript in the list.
-     * SCRUM-112: then creates one HubSpot Task (associationTypeId: 216) on the same deal for every
-     * action point and task of the transcript. Task failures never block or undo the Note.
+     * SCRUM-112: the action points of the transcript are written in the same Note, and one HubSpot
+     * Task (associationTypeId: 216) is created on the same deal for every task of the transcript.
+     * Task failures never block or undo the Note.
      */
     public MultiSyncResult publishApprovedTranscripts(String dealCode, List<TranscriptSyncItem> items) {
         if (items == null || items.isEmpty()) {
@@ -179,25 +180,28 @@ public class HubSpotService {
         List<String> taskErrors = new ArrayList<>();
         int tasksCreated = 0;
         for (TranscriptSyncItem item : items) {
-            String noteBody = formatTranscriptNoteBody(item);
+            if (item == null) {
+                throw new IllegalArgumentException("The transcript text cannot be empty.");
+            }
+            Insights insights = resolveInsights(item);
+            // Action points go into the transcript Note; tasks become native HubSpot Tasks.
+            String noteBody = formatTranscriptNoteBody(item.text(), insights.actionPoints());
             if (noteBody.isBlank()) {
                 throw new IllegalArgumentException("The transcript text cannot be empty.");
             }
             String noteId = createAndAssociateNote(dealId, noteBody);
             noteIds.add(noteId);
             // Notes are the primary record. A failed task must not undo the Note or stop later items.
-            tasksCreated += createTasksBestEffort(dealId, item, taskErrors);
+            tasksCreated += createTasksBestEffort(dealId, item.meetingTitle(), insights.tasks(), taskErrors);
         }
         return new MultiSyncResult(dealId, noteIds, tasksCreated, List.copyOf(taskErrors));
     }
 
     /** Creates the HubSpot Tasks of one transcript and returns how many were created. */
-    private int createTasksBestEffort(String dealId, TranscriptSyncItem item, List<String> errors) {
-        if (item == null) return 0;
-        Insights insights = resolveInsights(item);
+    private int createTasksBestEffort(String dealId, String meetingTitle, List<Map<String, Object>> tasks,
+                                      List<String> errors) {
         int created = 0;
-        for (Map<String, Object> taskPayload : taskMapper.mapToHubSpotTasks(
-                insights.actionPoints(), insights.tasks(), dealId, item.meetingTitle())) {
+        for (Map<String, Object> taskPayload : taskMapper.mapToHubSpotTasks(tasks, dealId, meetingTitle)) {
             try {
                 ResponseEntity<Map<String, Object>> response = post(TASKS_URL, taskPayload, "creating a task");
                 if (response.getBody() == null || response.getBody().get("id") == null) {
@@ -259,43 +263,24 @@ public class HubSpotService {
     }
 
     /**
-     * Formats a transcript and its optional action points and tasks into a note body.
+     * Formats a transcript and its optional action points into the HubSpot Note body.
+     * Tasks are not listed here: they are created as native HubSpot Tasks.
      */
-    public static String formatTranscriptNoteBody(TranscriptSyncItem item) {
-        if (item == null) {
-            return "";
-        }
+    public static String formatTranscriptNoteBody(String text, List<Map<String, Object>> actionPoints) {
         StringBuilder sb = new StringBuilder();
-        if (item.text() != null && !item.text().isBlank()) {
-            sb.append(item.text().trim());
+        if (text != null && !text.isBlank()) {
+            sb.append(text.trim());
         }
-        if (item.actionPoints() != null && !item.actionPoints().isEmpty()) {
+        if (actionPoints != null && !actionPoints.isEmpty()) {
             sb.append("\n\nAction Points:\n");
-            for (Map<String, Object> ap : item.actionPoints()) {
+            for (Map<String, Object> ap : actionPoints) {
+                if (ap == null) continue;
                 Object title = ap.get("title");
                 Object desc = ap.get("description");
                 if (title != null && !title.toString().isBlank()) {
                     sb.append("- ").append(title);
                     if (desc != null && !desc.toString().isBlank()) {
                         sb.append(": ").append(desc);
-                    }
-                    sb.append("\n");
-                }
-            }
-        }
-        if (item.tasks() != null && !item.tasks().isEmpty()) {
-            sb.append("\nTasks:\n");
-            for (Map<String, Object> t : item.tasks()) {
-                Object title = t.get("title");
-                Object assignee = t.get("assignee");
-                Object dueDate = t.get("dueDate");
-                if (title != null && !title.toString().isBlank()) {
-                    sb.append("- ").append(title);
-                    if (assignee != null && !assignee.toString().isBlank()) {
-                        sb.append(" (Assignee: ").append(assignee).append(")");
-                    }
-                    if (dueDate != null && !dueDate.toString().isBlank()) {
-                        sb.append(" [Due: ").append(dueDate).append("]");
                     }
                     sb.append("\n");
                 }

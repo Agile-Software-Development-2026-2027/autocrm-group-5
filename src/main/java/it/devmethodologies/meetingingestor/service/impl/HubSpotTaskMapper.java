@@ -30,14 +30,15 @@ public class HubSpotTaskMapper {
         this.clock = clock;
     }
 
-    /** Action points and tasks become the same HubSpot TODO; items without a usable title are skipped. */
+    /**
+     * Each task becomes a HubSpot TODO; items without a usable title are skipped.
+     * Action points are not mapped here: they are written in the transcript Note.
+     */
     public List<Map<String, Object>> mapToHubSpotTasks(
-            List<Map<String, Object>> actionPoints,
             List<Map<String, Object>> tasks,
             String dealId,
             String meetingTitle) {
         List<Map<String, Object>> payloads = new ArrayList<>();
-        appendPayloads(payloads, actionPoints, dealId, meetingTitle);
         appendPayloads(payloads, tasks, dealId, meetingTitle);
         return payloads;
     }
