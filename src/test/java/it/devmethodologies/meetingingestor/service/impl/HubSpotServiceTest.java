@@ -59,9 +59,9 @@ class HubSpotServiceTest {
         service = new HubSpotService(restTemplate, "test-token", new HubSpotTaskMapper(), insightsService);
     }
 
-    // SCRUM-112: saved insights in H2 become a Note (214) AND Tasks (216) on the same deal
+    // SCRUM-112: saved action points go into the Note (214), saved tasks become Tasks (216), same deal
     @Test
-    void savedInsightsCreateNoteAndTasksOnTheSameDeal() {
+    void savedInsightsCreateNoteWithActionPointsAndTasksOnTheSameDeal() {
         stubSearch(List.of(Map.of("id", "deal-42")));
         stubNoteCreation();
         stubTaskCreation();
@@ -75,23 +75,34 @@ class HubSpotServiceTest {
         HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(item));
 
         assertEquals(List.of("note-1"), result.noteIds());
-        assertEquals(2, result.tasksCreated());
+        assertEquals(1, result.tasksCreated());
         assertTrue(result.taskErrors().isEmpty());
 
         Map<String, Object> note = asMap(captureSingle(NOTES_URL).getBody());
-        assertEquals("Reviewed transcript", asMap(note.get("properties")).get("hs_note_body"));
+        assertEquals("Reviewed transcript\n\nAction Points:\n- Confirm discount: Annual renewal",
+                asMap(note.get("properties")).get("hs_note_body"));
         assertAssociation(note, "deal-42", 214);
 
-        ArgumentCaptor<HttpEntity<?>> tasks = ArgumentCaptor.forClass(HttpEntity.class);
-        verify(restTemplate, times(2)).exchange(
-                eq(TASKS_URL), eq(HttpMethod.POST), tasks.capture(), any(ParameterizedTypeReference.class));
-        assertEquals("Confirm discount",
-                asMap(asMap(tasks.getAllValues().get(0).getBody()).get("properties")).get("hs_task_subject"));
-        assertEquals("Send contract",
-                asMap(asMap(tasks.getAllValues().get(1).getBody()).get("properties")).get("hs_task_subject"));
-        for (HttpEntity<?> entity : tasks.getAllValues()) {
-            assertAssociation(asMap(entity.getBody()), "deal-42", 216);
-        }
+        Map<String, Object> task = asMap(captureSingle(TASKS_URL).getBody());
+        assertEquals("Send contract", asMap(task.get("properties")).get("hs_task_subject"));
+        assertAssociation(task, "deal-42", 216);
+    }
+
+    // Action points only: they are written in the Note and no HubSpot Task is created
+    @Test
+    void actionPointsWithoutTasksCreateOnlyTheNote() {
+        stubSearch(List.of(Map.of("id", "deal-42")));
+        stubNoteCreation();
+        when(insightsService.find("job-1")).thenReturn(new ExtractionResponse(
+                List.of(new ActionPoint("Confirm discount", null)), List.of(), "en", "model"));
+
+        HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(
+                new HubSpotService.TranscriptSyncItem("Reviewed transcript", null, null, null, "job-1")));
+
+        assertEquals(0, result.tasksCreated());
+        assertEquals(List.of("Reviewed transcript\n\nAction Points:\n- Confirm discount"), noteBodies());
+        verify(restTemplate, never()).exchange(
+                eq(TASKS_URL), eq(HttpMethod.POST), any(HttpEntity.class), any(ParameterizedTypeReference.class));
     }
 
     // SCRUM-112: no saved insights -> only the Note, no task call, no error
@@ -384,7 +395,7 @@ class HubSpotServiceTest {
     }
 
     @Test
-    void actionPointsAndTasksBecomeAssociatedHubSpotTasksWithRequiredProperties() {
+    void actionPointsGoInTheNoteAndTasksBecomeHubSpotTasksWithRequiredProperties() {
         stubSearch(List.of(Map.of("id", "deal-42")));
         stubNoteCreation();
         stubTaskCreation();
@@ -399,32 +410,25 @@ class HubSpotServiceTest {
         HubSpotService.MultiSyncResult result = service.publishApprovedTranscripts("ACME-1", List.of(item));
 
         assertEquals(1, result.noteIds().size());
-        ArgumentCaptor<HttpEntity<?>> captor = ArgumentCaptor.forClass(HttpEntity.class);
-        verify(restTemplate, org.mockito.Mockito.times(2)).exchange(
-                eq(TASKS_URL), eq(HttpMethod.POST), captor.capture(), any(ParameterizedTypeReference.class));
-        Map<String, Object> actionPointPayload = asMap(captor.getAllValues().get(0).getBody());
-        Map<String, Object> actionPointProperties = asMap(actionPointPayload.get("properties"));
-        assertEquals("Confirm discount", actionPointProperties.get("hs_task_subject"));
-        assertEquals("Annual renewal\nMeeting: ACME renewal call", actionPointProperties.get("hs_task_body"));
-        assertEquals("NOT_STARTED", actionPointProperties.get("hs_task_status"));
-        assertEquals("MEDIUM", actionPointProperties.get("hs_task_priority"));
-        assertEquals("TODO", actionPointProperties.get("hs_task_type"));
-        assertFalse(actionPointProperties.get("hs_timestamp").toString().isBlank());
+        assertEquals(1, result.tasksCreated());
+        assertEquals(List.of("Reviewed transcript\n\nAction Points:\n- Confirm discount: Annual renewal"),
+                noteBodies());
 
-        Map<String, Object> taskPayload = asMap(captor.getAllValues().get(1).getBody());
+        Map<String, Object> taskPayload = asMap(captureSingle(TASKS_URL).getBody());
         Map<String, Object> taskProperties = asMap(taskPayload.get("properties"));
         assertEquals("Send contract", taskProperties.get("hs_task_subject"));
         assertEquals("Prepare final copy\nAssignee: Giulia\nMeeting: ACME renewal call", taskProperties.get("hs_task_body"));
+        assertEquals("NOT_STARTED", taskProperties.get("hs_task_status"));
+        assertEquals("MEDIUM", taskProperties.get("hs_task_priority"));
+        assertEquals("TODO", taskProperties.get("hs_task_type"));
         assertEquals("2026-11-28T00:00:00Z", java.time.Instant.ofEpochMilli(
                 Long.parseLong(taskProperties.get("hs_timestamp").toString())).toString());
         assertFalse(taskProperties.containsKey("hubspot_owner_id"));
-        for (HttpEntity<?> entity : captor.getAllValues()) {
-            Map<String, Object> association = asMap(asList(asMap(entity.getBody()).get("associations")).get(0));
-            assertEquals("deal-42", asMap(association.get("to")).get("id"));
-            Map<String, Object> type = asMap(asList(association.get("types")).get(0));
-            assertEquals("HUBSPOT_DEFINED", type.get("associationCategory"));
-            assertEquals(216, ((Number) type.get("associationTypeId")).intValue());
-        }
+        Map<String, Object> association = asMap(asList(taskPayload.get("associations")).get(0));
+        assertEquals("deal-42", asMap(association.get("to")).get("id"));
+        Map<String, Object> type = asMap(asList(association.get("types")).get(0));
+        assertEquals("HUBSPOT_DEFINED", type.get("associationCategory"));
+        assertEquals(216, ((Number) type.get("associationTypeId")).intValue());
     }
 
     @Test
@@ -434,7 +438,7 @@ class HubSpotServiceTest {
                 java.time.Clock.fixed(fixedNow, java.time.ZoneOffset.UTC));
 
         Map<String, Object> payload = mapper.mapToHubSpotTasks(
-                List.of(Map.of("title", "x".repeat(300))), null, "deal-42", null).get(0);
+                List.of(Map.of("title", "x".repeat(300))), "deal-42", null).get(0);
 
         Map<String, Object> properties = asMap(payload.get("properties"));
         assertEquals(255, properties.get("hs_task_subject").toString().length());
@@ -470,37 +474,25 @@ class HubSpotServiceTest {
                 eq(NOTES_URL), eq(HttpMethod.POST), any(HttpEntity.class), any(ParameterizedTypeReference.class));
     }
 
-    // SCRUM-101: formatTranscriptNoteBody formats action points and tasks without failing if omitted
+    // formatTranscriptNoteBody writes the action points in the Note without failing if omitted
     @Test
-    void formatTranscriptNoteBodyIncludesActionPointsAndTasksWhenPresent() {
-        HubSpotService.TranscriptSyncItem item = new HubSpotService.TranscriptSyncItem(
+    void formatTranscriptNoteBodyIncludesActionPointsWhenPresent() {
+        String noteBody = HubSpotService.formatTranscriptNoteBody(
                 "Transcript text here",
-                List.of(Map.of("title", "Agreed on 10% discount", "description", "For annual renewal")),
-                List.of(Map.of("title", "Send contract", "assignee", "Giulia", "dueDate", "2026-11-28"))
-        );
-
-        String noteBody = HubSpotService.formatTranscriptNoteBody(item);
+                List.of(Map.of("title", "Agreed on 10% discount", "description", "For annual renewal")));
 
         assertTrue(noteBody.contains("Transcript text here"));
         assertTrue(noteBody.contains("Action Points:"));
         assertTrue(noteBody.contains("- Agreed on 10% discount: For annual renewal"));
-        assertTrue(noteBody.contains("Tasks:"));
-        assertTrue(noteBody.contains("- Send contract (Assignee: Giulia) [Due: 2026-11-28]"));
+        assertFalse(noteBody.contains("Tasks:"));
     }
 
     @Test
-    void formatTranscriptNoteBodySucceedsWhenActionPointsAndTasksOmitted() {
-        HubSpotService.TranscriptSyncItem item = new HubSpotService.TranscriptSyncItem(
-                "Simple transcript",
-                null,
-                null
-        );
-
-        String noteBody = HubSpotService.formatTranscriptNoteBody(item);
+    void formatTranscriptNoteBodySucceedsWhenActionPointsOmitted() {
+        String noteBody = HubSpotService.formatTranscriptNoteBody("Simple transcript", null);
 
         assertEquals("Simple transcript", noteBody);
         assertFalse(noteBody.contains("Action Points:"));
-        assertFalse(noteBody.contains("Tasks:"));
     }
 
     @Test
