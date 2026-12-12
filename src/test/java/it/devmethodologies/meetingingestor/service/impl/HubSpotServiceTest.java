@@ -45,6 +45,9 @@ class HubSpotServiceTest {
     private static final String SEARCH_URL = "https://api.hubapi.com/crm/v3/objects/deals/search";
     private static final String NOTES_URL = "https://api.hubapi.com/crm/v3/objects/notes";
     private static final String TASKS_URL = "https://api.hubapi.com/crm/v3/objects/tasks";
+    // Fixed "today" (20 November 2026) so the due dates used below are not in the past
+    private static final java.time.Clock TODAY =
+            java.time.Clock.fixed(java.time.Instant.parse("2026-11-20T10:00:00Z"), java.time.ZoneOffset.UTC);
 
     @Mock
     private RestTemplate restTemplate;
@@ -56,7 +59,7 @@ class HubSpotServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new HubSpotService(restTemplate, "test-token", new HubSpotTaskMapper(), insightsService);
+        service = new HubSpotService(restTemplate, "test-token", new HubSpotTaskMapper(TODAY), insightsService);
     }
 
     // SCRUM-112: saved action points go into the Note (214), saved tasks become Tasks (216), same deal
@@ -455,19 +458,22 @@ class HubSpotServiceTest {
         assertEquals(216, ((Number) type.get("associationTypeId")).intValue());
     }
 
-    // The extracted due date is sent as it is, even when it is already past (meeting synced days later)
+    // A due date in the past (e.g. a year guessed by the LLM) is replaced by the default: now + 1 day
     @Test
-    void pastDueDateIsKept() {
-        java.time.Instant afterTheDueDate = java.time.Instant.parse("2026-12-12T10:00:00Z");
-        HubSpotTaskMapper mapper = new HubSpotTaskMapper(
-                java.time.Clock.fixed(afterTheDueDate, java.time.ZoneOffset.UTC));
+    void pastDueDateUsesTheDefaultDueDate() {
+        HubSpotTaskMapper mapper = new HubSpotTaskMapper(TODAY);
 
-        Map<String, Object> properties = asMap(mapper.mapToHubSpotTasks(
-                List.of(Map.of("title", "Send the quote", "dueDate", "2026-12-09")), "deal-42", null)
+        Map<String, Object> past = asMap(mapper.mapToHubSpotTasks(
+                List.of(Map.of("title", "Send contract", "dueDate", "2020-11-28")), "deal-42", null)
+                .get(0).get("properties"));
+        Map<String, Object> today = asMap(mapper.mapToHubSpotTasks(
+                List.of(Map.of("title", "Send contract", "dueDate", "2026-11-20")), "deal-42", null)
                 .get(0).get("properties"));
 
-        assertEquals(java.time.Instant.parse("2026-12-09T00:00:00Z").toEpochMilli(),
-                ((Number) properties.get("hs_timestamp")).longValue());
+        assertEquals(TODAY.instant().plusSeconds(24 * 60 * 60).toEpochMilli(),
+                ((Number) past.get("hs_timestamp")).longValue());
+        assertEquals(java.time.Instant.parse("2026-11-20T00:00:00Z").toEpochMilli(),
+                ((Number) today.get("hs_timestamp")).longValue());
     }
 
     @Test
