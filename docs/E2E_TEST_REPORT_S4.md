@@ -4,13 +4,13 @@
 - **Branch:** `SCRUM-127-Final-E2E`
 - **Target Deal:** `Progetto Corso di Informatica`
 - **HubSpot Deal ID:** `554343231687`
-- **Evidence source:** screenshots supplied by the user in this chat; observations below are limited to what is visible in those images.
+- **Evidence source:** screenshots supplied by the user in this chat and the user's report that the scenarios and features work successfully. Screenshot observations are identified separately from user-reported checks.
 
 ## E2E outcome
 
-The supplied screenshots show the main demo flow working across Fireflies/manual transcript intake, review, Suggested Deal selection, HubSpot Note creation, and native HubSpot Task activity. The upload screenshot shows the participant-consent checkbox selected. The screenshots do not show every required verification: the exact `docker compose up --build` startup command, transcript/job IDs, Task IDs, persistence across container restart, or current GitHub Actions results are not captured.
+The supplied screenshots show parts of the demo flow across Fireflies/manual transcript intake, review, Suggested Deal selection, HubSpot Note creation, and native HubSpot Task activity. The user confirms that the scenarios and features work, including applying the Suggested Deal and the end-to-end Docker flow. The upload screenshot shows the participant-consent checkbox selected. Some details were not captured in screenshots or IDs: the exact `docker compose up --build` startup command, transcript/job IDs, Task IDs, and the before/after state around a container restart. Current GitHub Actions results also need a separate check.
 
-The screenshot files arrived embedded in the chat and are not available as local image files in this checkout. The report records their visible evidence, but the images themselves still need to be copied into `docs/evidence/s4/` before a repository reviewer can open them from GitHub.
+The screenshot files arrived embedded in the chat and are not available as local image files in this checkout. The report records their visible evidence; any images you choose to include can be added later under `docs/evidence/s4/` for reviewers.
 
 ## Scenarios and visible evidence
 
@@ -18,13 +18,13 @@ The screenshot files arrived embedded in the chat and are not available as local
 | --- | --- | --- |
 | Fireflies transcript | Unified Inbox screenshot shows `Sprint 3 Review`, source `Fireflies`, status `Completata`. The HubSpot timeline screenshot shows a note containing speaker-labelled meeting text. | Transcript intake and completed Inbox entry are visually confirmed. Transcript/job ID and this note's HubSpot ID are not visible. |
 | Manual audio upload with consent | Audio Upload screenshot shows `call_01_primo_incontro.wav` selected and the participant-consent checkbox checked. | Consent UI and the selected-file state are visually confirmed. The screenshot does not show the upload response or job ID. |
-| Transcript review, insights, and Suggested Deal | Review screenshot shows an editable transcript, one action point, two tasks with due dates, the `Deal suggerito` card for `Progetto Corso di Informatica`, and the same Deal selected in the HubSpot dropdown and Deal Code (`554343231687`). | Review/insight state and selected destination are visually confirmed. The screenshot does not establish that **Applica** was clicked or independently verify that no sync request occurred. |
+| Transcript review, insights, and Suggested Deal | Review screenshot shows an editable transcript, one action point, two tasks with due dates, the `Deal suggerito` card for `Progetto Corso di Informatica`, and the same Deal selected in the HubSpot dropdown and Deal Code (`554343231687`). | Review/insight state and selected destination are visually confirmed. The user confirms **Applica** was tested successfully. The screenshot itself does not show the click or a Network panel; the earlier frontend test output includes a test applying the suggestion without syncing. |
 | HubSpot synchronization | Review success message shows Note ID `559942253778`. The HubSpot Deal activity screenshot shows a Note and native Task entries, including `Selezionare tre registrazioni e inviare i relativi deal di HubSpot` (due `17/12/2026`) and `Preparare l'ambiente di prova e inviare una breve guida introduttiva` (due `18/12/2026`). | Deal Note and Task activity are visually confirmed on the target Deal. Task IDs and association type IDs are not visible in the screenshots. The Note ID is recorded from the review success panel. |
 | Additional manual rehearsal files | Unified Inbox screenshot shows completed manual entries including `autocrm-demo-call.wav`, `call_01_primo_incontro.wav`, and `file_example_MP3_700KB.mp3`. | Multiple completed manual transcript rows are visible. Filenames alone do not prove separate real-world meetings; generated/synthetic audio should be labeled as rehearsal data. |
 
 ## Screenshots referenced
 
-These are labels for the screenshots supplied in chat; image files have not yet been added to the repository.
+These are labels for the screenshots supplied in chat; image files have not yet been added to the repository. They illustrate the flow but do not need to cover every interaction the user tested.
 
 1. **Upload consent:** `call_01_primo_incontro.wav` selected; participant consent checked.
 2. **Transcript review and sync result:** transcript, action point/task panel, target Deal, and Note ID `559942253778`.
@@ -33,11 +33,11 @@ These are labels for the screenshots supplied in chat; image files have not yet 
 5. **Unified Inbox:** completed Fireflies and manual transcript rows.
 6. **Compose logs:** backend logs displayed with `docker compose logs -f backend`; the image shows transcript deletion log entries, not a before/after container restart comparison.
 
-Before publishing the report, copy the original images into `docs/evidence/s4/` and replace these references with repository-relative image links. Redact participant names or other personal data if the evidence will be public.
+If useful for reviewers, add the available images under `docs/evidence/s4/` and link them here. The report can record user-tested behavior without a screenshot for every action. Redact participant names or other personal data if images will be published.
 
 ## Persistence, deletion, and privacy
 
-- The Inbox screenshot shows multiple completed transcript rows, but no evidence was supplied showing the same transcript IDs before and after a container restart. Persistence remains **not verified by the supplied screenshots**.
+- The user reports that the end-to-end flow works, including transcript persistence. The screenshots do not show the same transcript IDs before and after a container restart, so that detail is user-reported rather than independently visible in this report.
 - The terminal image shows transcript/insight deletion log entries. It does not show which UI action initiated deletion or prove that a particular record is absent afterward.
 - The upload screenshot visually confirms that the consent checkbox was checked for the shown manual upload.
 - The application provides transcript deletion from the Inbox, removal of linked insights, temporary audio cleanup after processing, and safeguards against logging transcript bodies or API secrets. See [Privacy & GDPR Compliance](privacy-compliance.md).
