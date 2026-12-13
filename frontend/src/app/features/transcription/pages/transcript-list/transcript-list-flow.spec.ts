@@ -42,8 +42,12 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
         {
           provide: InsightsApi,
           useValue: {
-            loadOrExtract: vi.fn().mockReturnValue(of([])),
-            processInsights: vi.fn().mockReturnValue(of([])),
+            loadOrExtract: vi
+              .fn()
+              .mockReturnValue(of({ items: [], suggestedDeal: null, requestedSuggestion: true })),
+            processInsights: vi
+              .fn()
+              .mockReturnValue(of({ items: [], suggestedDeal: null, requestedSuggestion: true })),
             saveInsights: vi.fn().mockReturnValue(of(undefined)),
           },
         },
@@ -327,6 +331,7 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
 
     expect(page().querySelector('textarea')?.value).toBe(fireflies.transcript);
     expect(page().querySelector('app-transcript-review-actions')).toBeNull();
+    expect(page().querySelector('.suggested-deal')).toBeNull();
     expect(session.transcript()).toEqual(upload);
   }, 15_000);
 

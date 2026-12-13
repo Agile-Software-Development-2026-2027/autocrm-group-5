@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/config/api-base-url';
 import { Insight } from '../models/insight';
-import { InsightsApi, insightsErrorMessage } from './insight-api';
+import { InsightsApi, insightsErrorMessage, toAvailableDeals } from './insight-api';
 
 describe('InsightsApi', () => {
   const BASE_URL = 'http://backend.test';
@@ -80,6 +80,39 @@ describe('InsightsApi', () => {
 
   afterEach(() => httpMock.verify());
 
+  it('converts only distinct HubSpot deals with valid ids and names', () => {
+    const deal = (dealId: string, dealName: string | null) => ({
+      dealId,
+      dealName,
+      dealStage: 'open',
+    });
+    expect(
+      toAvailableDeals([
+        deal('101', ' Acme '),
+        deal('101', 'Duplicate'),
+        deal('202', null),
+        deal('', 'No id'),
+        deal('303', ' '),
+        deal('404', 'a'.repeat(256)),
+        deal('9'.repeat(256), 'Long id'),
+      ]),
+    ).toEqual([{ id: '101', name: 'Acme' }]);
+    expect(
+      toAvailableDeals(Array.from({ length: 501 }, (_, i) => deal(String(i), 'Acme'))),
+    ).toHaveLength(500);
+  });
+
+  it('requests a suggestion without a transcript id and exposes only the matched deal', () => {
+    const result = collect(api.suggestDeal('Transcript', [{ id: '101', name: 'Acme' }]));
+    const request = httpMock.expectOne({ method: 'POST', url: EXTRACTIONS_ENDPOINT });
+    expect(request.request.body).toEqual({
+      transcript: 'Transcript',
+      availableDeals: [{ id: '101', name: 'Acme' }],
+    });
+    request.flush({ ...backendResponse(), suggestedDeal: { dealId: '101', dealName: 'Acme' } });
+    expect(result.next).toHaveBeenCalledWith({ dealId: '101', dealName: 'Acme' });
+  });
+
   describe('processInsights', () => {
     it('POSTs the untouched text and maps every field of the backend response', () => {
       const result = collect(api.processInsights('  testo con spazi  \n'));
@@ -89,7 +122,11 @@ describe('InsightsApi', () => {
       expect(request.request.body).toEqual({ transcript: '  testo con spazi  \n' });
       request.flush(backendResponse());
 
-      expect(result.next).toHaveBeenCalledWith(expectedInsights());
+      expect(result.next).toHaveBeenCalledWith({
+        items: expectedInsights(),
+        suggestedDeal: null,
+        requestedSuggestion: false,
+      });
     });
 
     it('sends the transcript id when given, so the backend saves the extraction', () => {
@@ -103,7 +140,9 @@ describe('InsightsApi', () => {
     it('propagates HTTP errors as HttpErrorResponse', () => {
       const result = collect(api.processInsights('Trascrizione.'));
 
-      httpMock.expectOne(EXTRACTIONS_ENDPOINT).flush(null, { status: 502, statusText: 'Bad Gateway' });
+      httpMock
+        .expectOne(EXTRACTIONS_ENDPOINT)
+        .flush(null, { status: 502, statusText: 'Bad Gateway' });
 
       expect(result.next).not.toHaveBeenCalled();
       const error = result.error.mock.calls[0][0];
@@ -216,7 +255,11 @@ describe('InsightsApi', () => {
       httpMock.expectOne(SAVED_ENDPOINT).flush(statusBody(backendResponse()));
 
       httpMock.expectNone(post());
-      expect(result.next).toHaveBeenCalledWith(expectedInsights());
+      expect(result.next).toHaveBeenCalledWith({
+        items: expectedInsights(),
+        suggestedDeal: null,
+        requestedSuggestion: false,
+      });
     });
 
     it('extracts, with text and transcript id, when nothing is saved', () => {
@@ -231,7 +274,11 @@ describe('InsightsApi', () => {
       });
       extraction.flush(backendResponse());
 
-      expect(result.next).toHaveBeenCalledWith(expectedInsights());
+      expect(result.next).toHaveBeenCalledWith({
+        items: expectedInsights(),
+        suggestedDeal: null,
+        requestedSuggestion: false,
+      });
     });
 
     it('extracts anyway when the lookup fails', () => {
@@ -240,7 +287,11 @@ describe('InsightsApi', () => {
       httpMock.expectOne(SAVED_ENDPOINT).flush(null, { status: 404, statusText: 'Not Found' });
       httpMock.expectOne(post()).flush(backendResponse());
 
-      expect(result.next).toHaveBeenCalledWith(expectedInsights());
+      expect(result.next).toHaveBeenCalledWith({
+        items: expectedInsights(),
+        suggestedDeal: null,
+        requestedSuggestion: false,
+      });
       expect(result.error).not.toHaveBeenCalled();
     });
 

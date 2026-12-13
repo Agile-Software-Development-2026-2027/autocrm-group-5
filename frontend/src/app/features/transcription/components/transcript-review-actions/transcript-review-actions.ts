@@ -66,6 +66,12 @@ export class TranscriptReviewActions {
       : null,
   );
 
+  applySuggestedDeal(dealId: string): void {
+    if (!this.busy() && this.eligible()) {
+      this.dealSelector()?.applySuggestedDeal(dealId);
+    }
+  }
+
   protected approve(event: Event): void {
     event.preventDefault();
     if (this.busy() || !this.eligible()) {

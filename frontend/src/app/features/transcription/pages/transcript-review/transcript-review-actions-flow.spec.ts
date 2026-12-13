@@ -9,6 +9,7 @@ import { createAppRoutes } from '../../../../app.routes';
 import { API_BASE_URL } from '../../../../core/config/api-base-url';
 import { TranscriptApprovalApi } from '../../data-access/transcript-approval-api';
 import { TranscriptionSession } from '../../data-access/transcription-session';
+import { HubSpotDeal } from '../../models/transcript-approval';
 import { TranscriptReviewPage } from './transcript-review-page';
 import { InsightsApi } from '../../data-access/insight-api';
 import { of } from 'rxjs';
@@ -20,6 +21,11 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     { dealId: '101', dealName: 'Acme', dealStage: 'qualifiedtobuy' },
     { dealId: '202', dealName: null, dealStage: null },
   ];
+  const suggestionDeals = [...deals, { dealId: '303', dealName: 'Another deal', dealStage: null }];
+  const extractions = '/api/extractions';
+  const savedInsights = '/api/transcriptions/job-77';
+  const originalText = 'Testo originale ricevuto dal backend.';
+  const acme = { dealId: '101', dealName: 'Acme' };
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let session: TranscriptionSession;
@@ -34,8 +40,12 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
         {
           provide: InsightsApi,
           useValue: {
-            loadOrExtract: vi.fn().mockReturnValue(of([])),
-            processInsights: vi.fn().mockReturnValue(of([])),
+            loadOrExtract: vi
+              .fn()
+              .mockReturnValue(of({ items: [], suggestedDeal: null, requestedSuggestion: true })),
+            processInsights: vi
+              .fn()
+              .mockReturnValue(of({ items: [], suggestedDeal: null, requestedSuggestion: true })),
             saveInsights: vi.fn().mockReturnValue(of(undefined)),
           },
         },
@@ -43,7 +53,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     });
     http = TestBed.inject(HttpTestingController);
     session = TestBed.inject(TranscriptionSession);
-    session.setTranscript({ id: 'job-77', text: 'Testo originale ricevuto dal backend.' });
+    session.setTranscript({ id: 'job-77', text: originalText });
     harness = await RouterTestingHarness.create('/transcript-review');
     flushDeals();
   });
@@ -73,7 +83,7 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
     return element().querySelector('#deal-list-status')!.textContent;
   }
 
-  function flushDeals(response = deals): void {
+  function flushDeals(response: HubSpotDeal[] = deals): void {
     http.expectOne({ method: 'GET', url: dealsEndpoint }).flush(response);
     harness.detectChanges();
   }
@@ -117,6 +127,201 @@ describe('SCRUM-77 Review actions — mocked HTTP only', () => {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     harness.detectChanges();
   }
+
+  async function reopenWithRealInsights(): Promise<void> {
+    const mock = TestBed.inject(InsightsApi);
+    const real = TestBed.runInInjectionContext(() => new InsightsApi());
+    vi.mocked(mock.loadOrExtract).mockImplementation(real.loadOrExtract.bind(real));
+    vi.mocked(mock.processInsights).mockImplementation(real.processInsights.bind(real));
+    mock.suggestDeal = real.suggestDeal.bind(real);
+    vi.mocked(mock.saveInsights).mockImplementation(real.saveInsights.bind(real));
+    await reopenReview();
+  }
+
+  function applyButton(): HTMLButtonElement | null {
+    return element().querySelector('.suggested-deal button');
+  }
+
+  function extractionResponse(suggestedDeal = acme, title = 'Action point generato') {
+    return { actionPoints: [{ title, description: null }], tasks: [], suggestedDeal };
+  }
+
+  it('uses the ordinary extraction for the suggestion and applies it without syncing', async () => {
+    await reopenWithRealInsights();
+    flushDeals(suggestionDeals);
+    http.expectOne({ method: 'GET', url: savedInsights }).flush({ actionPoints: [], tasks: [] });
+    const extraction = http.expectOne({ method: 'POST', url: extractions });
+    expect(extraction.request.body).toEqual({
+      transcript: originalText,
+      transcriptId: 'job-77',
+      availableDeals: [
+        { id: '101', name: 'Acme' },
+        { id: '303', name: 'Another deal' },
+      ],
+    });
+    extraction.flush(extractionResponse());
+    harness.detectChanges();
+
+    expect(dealSelect().value).toBe('');
+    expect(dealInput().value).toBe('');
+    expect(element().querySelector('.suggested-deal')?.textContent).toContain('Acme');
+    applyButton()!.click();
+    harness.detectChanges();
+    expect(dealSelect().value).toBe('101');
+    expect(dealInput().value).toBe('101');
+    http.expectNone(extractions);
+    http.expectNone(endpoint);
+    selectDeal('202');
+    expect(dealInput().value).toBe('202');
+    setDealCode('manual-code');
+    expect(dealSelect().value).toBe('');
+    expect(dealInput().value).toBe('manual-code');
+
+    submit();
+    const approval = http.expectOne(endpoint);
+    expect(applyButton()?.disabled).toBe(true);
+    approval.flush({ status: 'success' });
+  });
+
+  it('keeps saved and edited insights when the suggestion arrives later', async () => {
+    await reopenWithRealInsights();
+    http
+      .expectOne({ method: 'GET', url: savedInsights })
+      .flush(extractionResponse(acme, 'Salvato'));
+    harness.detectChanges();
+    expect(element().textContent).toContain('Salvato');
+    http.expectNone(extractions);
+    flushDeals();
+    const suggestion = http.expectOne({ method: 'POST', url: extractions });
+    expect(suggestion.request.body).not.toHaveProperty('transcriptId');
+
+    const preview = harness.routeDebugElement!.query(
+      By.css('app-insights-preview'),
+    ).componentInstance;
+    preview.insightsChange.emit([{ id: 'edited', text: 'Modificato', type: 'ACTION_POINT' }]);
+    http.expectOne({ method: 'PUT', url: savedInsights + '/insights' }).flush(null);
+    suggestion.flush(extractionResponse(acme, 'Risultato da ignorare'));
+    harness.detectChanges();
+    expect(element().textContent).toContain('Modificato');
+    expect(element().textContent).not.toContain('Risultato da ignorare');
+    expect(applyButton()).not.toBeNull();
+    http.expectNone(savedInsights + '/insights');
+  });
+
+  it.each(['null', 'unknown', 'error'])(
+    'leaves manual selection available for a %s suggestion',
+    async (outcome) => {
+      await reopenWithRealInsights();
+      flushDeals();
+      http.expectOne(savedInsights).flush(extractionResponse());
+      const suggestion = http.expectOne(extractions);
+      if (outcome === 'error') {
+        suggestion.flush(null, { status: 502, statusText: 'Bad Gateway' });
+      } else {
+        suggestion.flush({
+          ...extractionResponse(),
+          suggestedDeal: outcome === 'null' ? null : { dealId: '999', dealName: 'Unknown' },
+        });
+      }
+      harness.detectChanges();
+      expect(applyButton()).toBeNull();
+      expect(element().textContent).toContain('Action point generato');
+      selectDeal('101');
+      expect(dealInput().value).toBe('101');
+      http.expectNone(extractions);
+    },
+  );
+
+  it('starts ordinary extraction before the deal list resolves and handles a catalog failure', async () => {
+    await reopenWithRealInsights();
+    http.expectOne(savedInsights).flush({ actionPoints: [], tasks: [] });
+    const extraction = http.expectOne(extractions);
+    expect(extraction.request.body).toEqual({ transcript: originalText, transcriptId: 'job-77' });
+    extraction.flush(extractionResponse());
+    http.expectOne(dealsEndpoint).flush(null, { status: 500, statusText: 'Server Error' });
+    harness.detectChanges();
+    expect(applyButton()).toBeNull();
+    expect(element().textContent).toContain('Action point generato');
+    setDealCode('manual-code');
+    expect(dealInput().value).toBe('manual-code');
+    http.expectNone(extractions);
+  });
+
+  it('requests only the suggestion when the catalog arrives after ordinary extraction', async () => {
+    await reopenWithRealInsights();
+    http.expectOne(savedInsights).flush({ actionPoints: [], tasks: [] });
+    const extraction = http.expectOne(extractions);
+    expect(extraction.request.body).toEqual({ transcript: originalText, transcriptId: 'job-77' });
+    extraction.flush(extractionResponse());
+    harness.detectChanges();
+    expect(applyButton()).toBeNull();
+    flushDeals();
+    const suggestion = http.expectOne(extractions);
+    expect(suggestion.request.body).toEqual({
+      transcript: originalText,
+      availableDeals: [{ id: '101', name: 'Acme' }],
+    });
+    suggestion.flush(extractionResponse());
+    harness.detectChanges();
+    expect(applyButton()).not.toBeNull();
+  });
+
+  it('discards an old A response after A → B → A and refreshes the deal without another save', async () => {
+    await reopenWithRealInsights();
+    vi.useFakeTimers();
+    try {
+      flushDeals(suggestionDeals);
+      http.expectOne(savedInsights).flush(extractionResponse());
+      const reopeningSuggestion = http.expectOne(extractions);
+      editText('A');
+      expect(reopeningSuggestion.cancelled).toBe(true);
+      vi.advanceTimersByTime(1000);
+      const old = http.expectOne(extractions);
+      expect(old.request.body).toMatchObject({ transcript: 'A', transcriptId: 'job-77' });
+
+      editText('B');
+      editText('A');
+      old.flush(extractionResponse(acme));
+      harness.detectChanges();
+      expect(applyButton()).toBeNull();
+      vi.advanceTimersByTime(1000);
+      const current = http.expectOne(extractions);
+      expect(current.request.body).toMatchObject({ transcript: 'A' });
+      expect(current.request.body).not.toHaveProperty('transcriptId');
+      current.flush(extractionResponse({ dealId: '303', dealName: 'Another deal' }));
+      harness.detectChanges();
+      expect(element().querySelector('.suggested-deal')?.textContent).toContain('Another deal');
+      expect(applyButton()).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels the old suggestion and ignores a pending edit when the transcript changes', async () => {
+    await reopenWithRealInsights();
+    vi.useFakeTimers();
+    try {
+      flushDeals(suggestionDeals);
+      http.expectOne(savedInsights).flush(extractionResponse());
+      const stale = http.expectOne(extractions);
+      editText('Old pending edit');
+      expect(stale.cancelled).toBe(true);
+      session.setTranscript({ id: 'job-new', text: 'New transcript' });
+      harness.detectChanges();
+      http.expectOne('/api/transcriptions/job-new').flush(extractionResponse());
+      const current = http.expectOne(extractions);
+      expect(current.request.body).toMatchObject({ transcript: 'New transcript' });
+      vi.advanceTimersByTime(1000);
+      http.expectNone(extractions);
+      http.expectNone(dealsEndpoint);
+      current.flush(extractionResponse({ dealId: '303', dealName: 'Another deal' }));
+      harness.detectChanges();
+      expect(element().querySelector('.suggested-deal')?.textContent).toContain('Another deal');
+      expect(dealInput().value).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('should display a labelled Deal Code field and both requested actions', () => {
     expect(element().querySelector('label[for="review-deal-code"]')?.textContent).toBe('Deal Code');
