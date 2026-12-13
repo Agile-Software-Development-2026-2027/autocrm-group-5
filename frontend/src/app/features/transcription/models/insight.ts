@@ -21,6 +21,23 @@ export interface InsightsResponse {
   }[];
   language?: string | null;
   model?: string | null;
+  suggestedDeal?: SuggestedDeal | null;
+}
+
+export interface SuggestedDeal {
+  readonly dealId: string;
+  readonly dealName: string;
+}
+
+export interface AvailableDeal {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface InsightsResult {
+  readonly items: Insight[];
+  readonly suggestedDeal: SuggestedDeal | null;
+  readonly requestedSuggestion: boolean;
 }
 
 export type InsightsState =
