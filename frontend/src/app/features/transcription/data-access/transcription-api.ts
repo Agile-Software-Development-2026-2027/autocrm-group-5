@@ -29,6 +29,14 @@ export class TranscriptionApi {
     );
   }
 
+
+  deleteTranscript(jobId: string): Observable<void> {
+    return this.http
+      .delete<void>(`${this.baseUrl}/transcriptions/${encodeURIComponent(jobId)}`)
+      .pipe(timeout(this.timing.requestTimeoutMs));
+  }
+
+
   upload(file: File): Observable<TranscriptionUpload> {
     const body = new FormData();
     body.append('file', file, file.name);

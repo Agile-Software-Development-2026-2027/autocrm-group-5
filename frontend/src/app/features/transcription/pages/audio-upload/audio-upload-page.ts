@@ -25,6 +25,18 @@ export class AudioUploadPage {
   protected readonly busy = computed(() => this.phase() !== 'idle');
   protected readonly errorMessage = signal<string | null>(null);
 
+  // initially set to false, but will be set to true if the user has given consent
+  protected readonly consentGiven = signal(false);
+
+  // signal that is calculated every time selectFile or busy or consentGiven changes
+  protected readonly canSubmit = computed(
+    () => !!this.selectedFile() && !this.busy() && this.consentGiven(),
+  );
+
+  protected onConsentChange(checked: boolean): void {
+    this.consentGiven.set(checked);
+  }
+
   protected onFileSelected(file: File | null): void {
     if (!this.busy()) {
       this.selectedFile.set(file);
@@ -64,4 +76,6 @@ export class AudioUploadPage {
         error: (error: unknown) => this.errorMessage.set(transcriptionErrorMessage(error)),
       });
   }
+
+  protected readonly transcriptionErrorMessage = transcriptionErrorMessage;
 }
