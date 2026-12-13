@@ -4,7 +4,7 @@
 
 AutoCRM helps a sales team move meeting content into HubSpot with less manual data entry. The application ingests Fireflies transcripts or transcribes uploaded audio, stores transcripts for review, extracts editable action points and tasks, and lets a user sync the reviewed content to a selected HubSpot Deal.
 
-This document describes the runtime architecture in `SCRUM-127-Final-E2E` and records the Suggested Deal feature being developed on `feat/SCRUM-135-suggested-deal`. That feature is not yet integrated into the SCRUM-127 branch. Implemented service behavior is distinguished from UI and live-account behavior that still needs validation.
+This document describes the runtime architecture and demo flow represented by the current `SCRUM-127-Final-E2E` branch, including recent consent, transcript deletion, real-time insight, and Suggested Deal work. It distinguishes implemented behavior from live-account checks that still need evidence.
 
 ## Runtime topology
 
@@ -41,26 +41,27 @@ flowchart LR
 
 1. Fireflies posts a `meeting.transcribed` event to the Spring Boot webhook endpoint.
 2. The backend validates the configured webhook signature and fetches transcript details from the Fireflies GraphQL API.
-3. The backend saves the transcript and meeting metadata in its H2 database and makes it available in the transcript list.
-4. The user can open the transcript, review its text, request insights, and sync reviewed content to HubSpot.
+3. The backend saves the transcript and meeting metadata in its H2 database and makes it available in the Unified Inbox.
+4. The user can open the transcript for review or select completed transcripts in the Inbox and sync them to a HubSpot Deal.
 
 ### Manual audio upload
 
 1. The user selects an accepted audio file in the Angular Audio Upload screen.
-2. The frontend posts the file to the backend. The backend checks the extension and size and submits it to the transcription service.
-3. The transcription service processes the audio; the frontend waits for the result and opens Transcript Review.
-4. The transcript is stored by the backend and appears in the Unified Inbox.
+2. The user confirms that all participants consented to recording and processing. The frontend disables submission until a file is selected and this checkbox is checked; this is a frontend gate.
+3. The frontend posts the file to the backend. The backend checks the extension and size and submits it to the transcription service.
+4. The transcription service processes the audio; the frontend waits for the result and opens Transcript Review.
+5. The transcript is stored by the backend and appears in the Unified Inbox.
 
-The current upload page does **not** show or enforce a GDPR consent checkbox. A live manual-upload scenario cannot be described as satisfying a consent step until that control exists and has been verified.
+The consent control records the user's confirmation in the upload flow; the backend does not independently verify each participant's consent. The temporary uploaded audio file is deleted after processing, whether the job succeeds or fails. The transcript remains in the persistent application database until deleted by the user.
 
 ### Insight extraction and review
 
-1. The backend sends transcript text and available Deal context to the keypoints service.
+1. The real-time insight agent sends transcript text and available Deal context to the keypoints service.
 2. The keypoints service calls the configured LLM provider and validates the returned action points, tasks, and optional suggested Deal against the available Deal list.
-3. The backend persists the extracted insight data. The user can add, edit, or remove insight items in the review side panel; edited lists are sent to the backend and saved against the transcript.
-4. In the active review flow, the frontend shares one HubSpot Deal catalog across the review controls and sends the available Deals to extraction. It only displays a suggestion whose Deal ID matches that catalog. When saved insights already exist, a suggestion-only request omits the transcript ID so it cannot replace the saved insights.
+3. The backend persists extracted insight data. In active review, transcript edits trigger a debounced re-extraction; the frontend refreshes the action point/task preview and saves edited insight lists against the transcript.
+4. The active review flow shares one HubSpot Deal catalog across the review controls and sends available Deals to extraction. It only displays a suggestion whose Deal ID matches the catalog. When saved insights already exist, a suggestion-only request omits the transcript ID so it cannot replace the saved insights.
 
-The SCRUM-135 feature branch adds a **Deal suggerito** card below the action points and tasks when extraction finds a matching Deal. **Applica** sets that Deal in both the selector and Deal Code field; it does not call the sync endpoint. Manual selection remains available. Editing the transcript or switching transcripts invalidates the prior suggestion so a delayed result cannot be applied to a different draft.
+The Insights panel displays a **Deal suggerito** card below the action points and tasks when extraction finds a matching Deal. **Applica** sets that Deal in both the selector and Deal Code field; it does not call the sync endpoint. Manual selection remains available. Editing the transcript or switching transcripts invalidates the prior suggestion so a delayed result cannot be applied to a different draft.
 
 In the current routes, the suggested Deal flow is enabled for the active transcript review after upload. The stored-transcript review route does not enable HubSpot review actions, so the suggestion flow is not requested there unless that route is changed.
 
@@ -82,6 +83,15 @@ In the current implementation, action points are written into the Note; they are
 | Downloaded transcription models | Model directory `/models` | `whisper-models` mounted at `/models` |
 
 Container replacement preserves these named volumes. Removing the Compose volumes deletes the corresponding persisted data. Uploaded audio is staged for processing; the persistent transcript and insight records are separate from that temporary upload file.
+
+## Deletion and privacy safeguards
+
+- The Unified Inbox Delete action calls `DELETE /api/transcriptions/{id}`. The backend removes the transcript and its linked action points/tasks from the application database.
+- The uploaded audio file is temporary and is deleted after the transcription job finishes.
+- Backend logging avoids writing raw transcript content or API secrets. Normal operational messages use identifiers, filenames, counts, and statuses.
+- The recording-consent checkbox is enforced in the frontend before manual upload. The confirmation does not replace obtaining consent from every participant.
+
+See [docs/privacy-compliance.md](docs/privacy-compliance.md) for the documented safeguards and implementation references.
 
 ## Configuration and trust boundaries
 
@@ -115,8 +125,8 @@ Workflow definitions show what CI runs; consult GitHub Actions for the latest ru
 ## SCRUM-127 live verification still needed
 
 - Run the complete stack using the requested Compose command and record the actual output/environment.
-- Exercise a real Fireflies transcript and a manual audio upload; verify Unified Inbox visibility and persistence after restarting containers.
-- Add and verify the GDPR consent checkbox before claiming the manual upload scenario meets the requested flow.
-- In Docker, verify the Suggested Deal card appears in the active review flow, that **Applica** updates both Deal fields without syncing, and that manual selection still works. Confirm whether suggestions must also appear when opening saved transcripts from the Unified Inbox.
+- Exercise Fireflies and manual audio scenarios; verify the consent checkbox is checked for manual upload and both source types appear in the Unified Inbox.
+- Verify transcript and insight persistence after restarting containers, then verify Delete removes the selected transcript and its insights.
+- In Docker, verify the Suggested Deal card appears in active review, that **Applica** updates both Deal fields without syncing, and that manual selection still works. Confirm whether suggestions must also appear when opening saved transcripts from the Unified Inbox.
 - Confirm whether action points should remain in the Note (current behavior) or also become native HubSpot Tasks (literal Jira acceptance wording).
 - On the agreed shared-account Deal, verify the Note body, task contents, associations, and returned IDs in HubSpot; attach screenshots and IDs to [the E2E report](docs/E2E_TEST_REPORT_S4.md).

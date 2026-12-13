@@ -5,14 +5,15 @@ AutoCRM turns sales conversations into reviewed HubSpot CRM activity. It combine
 ## Current capabilities
 
 - Receive Fireflies `meeting.transcribed` webhooks and retrieve the transcript from Fireflies.
-- Upload an audio recording for transcription. Supported extensions are MP3, WAV, M4A, OGG/OGA, OPUS, WEBM, FLAC, AAC, and MP4; the default upload limit is 100 MB.
+- Upload an audio recording for transcription. Supported extensions are MP3, WAV, M4A, OGG/OGA, OPUS, WEBM, FLAC, AAC, and MP4; the default upload limit is 100 MB. The upload screen requires confirmation that all meeting participants consented to recording and processing.
 - Review and edit transcripts in the web application and browse saved transcripts in the Unified Inbox.
-- Extract and edit action points and tasks, including task due dates. The review UI saves edited insights to the backend.
-- In the active transcript review flow, receive an AI-suggested HubSpot Deal. **Applica** selects it in the Deal dropdown and Deal Code field without syncing; manual Deal selection remains available.
+- Use the real-time AI agent to extract and refresh action points and tasks as the transcript is edited (debounced); review, add, edit, and save insights, including task due dates.
+- In the active transcript review flow, receive an AI-suggested HubSpot Deal. **Applica** selects it in the Deal dropdown and Deal Code field without syncing; manual Deal selection remains available. Stale suggestions are discarded after transcript edits or switches.
 - Select a HubSpot Deal and sync the reviewed transcript. AutoCRM creates an associated Note (association type `214`), appends action points to that Note, and creates native HubSpot Tasks (association type `216`) for task items.
 - Keep backend transcripts and insights in persistent Docker volumes across container restarts.
+- Delete a saved transcript from the Unified Inbox; its stored insights are deleted with it. Temporary uploaded audio is removed after transcription processing.
 
-The suggested Deal is guidance only: applying it changes the selected destination but never starts synchronization. The feature is part of the active SCRUM-135 work; confirm it is integrated into the SCRUM-127 demo branch before presenting it from that branch. The manual upload screen still does not request GDPR consent. See [the Sprint 4 E2E report](docs/E2E_TEST_REPORT_S4.md) for remaining live verification and evidence.
+The suggested Deal is guidance only: applying it changes the selected destination but never starts synchronization. Participant consent is a required frontend check; see [Privacy & GDPR Compliance](docs/privacy-compliance.md) for consent, deletion, temporary-audio retention, and logging safeguards. See [the Sprint 4 E2E report](docs/E2E_TEST_REPORT_S4.md) for the recorded demo evidence and remaining verification items.
 
 ## Start the Docker application
 
@@ -41,10 +42,10 @@ Use `Ctrl+C` in the Compose terminal to stop the stack. The named data volumes a
 
 ## Use the application
 
-1. **Receive or upload a conversation.** Fireflies meetings arrive through the configured webhook. For a manual recording, open **Audio Upload**, choose an audio file, and start transcription.
+1. **Receive or upload a conversation.** Fireflies meetings arrive through the configured webhook. For a manual recording, open **Audio Upload**, choose an audio file, confirm participant consent, and start transcription.
 2. **Review the transcript.** The app opens Transcript Review after transcription completes. Correct the text and review the extracted action points and tasks in the side panel. Edit, add, or remove insight items as needed; the edits are stored against the transcript.
 3. **Sync to HubSpot.** Choose the intended Deal in the review actions and submit the transcript. Verify the resulting Note and Tasks in the Deal activity timeline. Action points are included in the Note body; task items become native HubSpot Tasks. AutoCRM does not update the Deal stage.
-4. **Find previous transcripts.** Open the Unified Inbox to browse saved Fireflies and manual transcripts.
+4. **Find, sync, or delete previous transcripts.** The Unified Inbox lists saved Fireflies and manual transcripts. Select completed transcripts to sync them to a Deal, or use Delete to remove a transcript and its saved insights.
 
 Live HubSpot synchronization writes to the configured account. Use an agreed demo Deal and review the content before submitting.
 
@@ -81,4 +82,5 @@ GitHub Actions define separate backend/Python tests, frontend tests and build, a
 - [API contract](docs/api-contract.md)
 - [Database decision](docs/database-decision.md)
 - [Fireflies webhook and ngrok setup](docs/fireflieswebhook-and-ngrok-config.md)
+- [Privacy and GDPR safeguards](docs/privacy-compliance.md)
 - [Frontend setup](docs/frontend-setup.md)
