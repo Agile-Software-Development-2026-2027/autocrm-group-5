@@ -123,6 +123,8 @@
               <app-editable-insight
                 class="insight-item"
                 [text]="task.text"
+                [showDueDate]="true"
+                [dueDate]="task.dueDate"
                 (textChange)="onEditInsight(task.id, $event)"
                 (deleteRequested)="onDeleteInsight(task.id)"
               />
