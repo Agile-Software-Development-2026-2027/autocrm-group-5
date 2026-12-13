@@ -36,8 +36,12 @@ describe('Upload → processing → Review with mocked HTTP', () => {
         {
           provide: InsightsApi,
           useValue: {
-            loadOrExtract: vi.fn().mockReturnValue(of([])),
-            processInsights: vi.fn().mockReturnValue(of([])),
+            loadOrExtract: vi
+              .fn()
+              .mockReturnValue(of({ items: [], suggestedDeal: null, requestedSuggestion: true })),
+            processInsights: vi
+              .fn()
+              .mockReturnValue(of({ items: [], suggestedDeal: null, requestedSuggestion: true })),
             saveInsights: vi.fn().mockReturnValue(of(undefined)),
           },
         },

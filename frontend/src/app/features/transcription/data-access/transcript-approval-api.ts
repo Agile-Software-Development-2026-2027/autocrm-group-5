@@ -1,6 +1,17 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, TimeoutError, defer, finalize, map, shareReplay, tap, timeout } from 'rxjs';
+import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
+import {
+  Observable,
+  TimeoutError,
+  catchError,
+  defer,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  tap,
+  timeout,
+} from 'rxjs';
 import { API_BASE_URL } from '../../../core/config/api-base-url';
 import {
   HubSpotDeal,
@@ -13,6 +24,21 @@ import { TRANSCRIPT_APPROVAL_CONFIG } from './transcript-approval.config';
 import { TranscriptionSession } from './transcription-session';
 
 export class TranscriptApprovalError extends Error {}
+
+export type DealListResult =
+  | { readonly status: 'error' }
+  | { readonly status: 'loaded'; readonly deals: readonly HubSpotDeal[] };
+
+export const REVIEW_DEALS = new InjectionToken<Observable<DealListResult>>('Review deals');
+
+export function loadDealList(): Observable<DealListResult> {
+  return inject(TranscriptApprovalApi)
+    .listDeals()
+    .pipe(
+      map((deals): DealListResult => ({ status: 'loaded', deals })),
+      catchError(() => of<DealListResult>({ status: 'error' })),
+    );
+}
 
 @Injectable({ providedIn: 'root' })
 export class TranscriptApprovalApi {

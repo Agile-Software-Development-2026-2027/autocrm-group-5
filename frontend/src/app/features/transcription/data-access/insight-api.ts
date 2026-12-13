@@ -2,7 +2,14 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, map, Observable, of, switchMap } from 'rxjs';
 import { API_BASE_URL } from '../../../core/config/api-base-url';
-import { Insight, InsightsResponse } from '../models/insight';
+import {
+  AvailableDeal,
+  Insight,
+  InsightsResponse,
+  InsightsResult,
+  SuggestedDeal,
+} from '../models/insight';
+import { HubSpotDeal } from '../models/transcript-approval';
 
 @Injectable({ providedIn: 'root' })
 export class InsightsApi {
@@ -30,10 +37,47 @@ export class InsightsApi {
   }
 
   // with transcriptId != null the backend saves the extraction result
-  processInsights(transcript: string, transcriptId?: string): Observable<Insight[]> {
-    return this.http
-      .post<InsightsResponse>(`${this.baseUrl}/extractions`, { transcript, transcriptId })
-      .pipe(map((r) => this.toInsights(r)));
+  processInsights(
+    transcript: string,
+    transcriptId?: string,
+    availableDeals: readonly AvailableDeal[] = [],
+  ): Observable<InsightsResult> {
+    return this.extract(transcript, availableDeals, transcriptId).pipe(
+      map((response) => ({
+        items: this.toInsights(response),
+        suggestedDeal: this.matchSuggestedDeal(response, availableDeals),
+        requestedSuggestion: availableDeals.length > 0,
+      })),
+    );
+  }
+
+  suggestDeal(
+    transcript: string,
+    availableDeals: readonly AvailableDeal[],
+  ): Observable<SuggestedDeal | null> {
+    return this.extract(transcript, availableDeals).pipe(
+      map((response) => this.matchSuggestedDeal(response, availableDeals)),
+    );
+  }
+
+  private extract(
+    transcript: string,
+    availableDeals: readonly AvailableDeal[],
+    transcriptId?: string,
+  ): Observable<InsightsResponse> {
+    return this.http.post<InsightsResponse>(`${this.baseUrl}/extractions`, {
+      transcript,
+      ...(transcriptId === undefined ? {} : { transcriptId }),
+      ...(availableDeals.length ? { availableDeals } : {}),
+    });
+  }
+
+  private matchSuggestedDeal(
+    response: InsightsResponse,
+    availableDeals: readonly AvailableDeal[],
+  ): SuggestedDeal | null {
+    const deal = availableDeals.find(({ id }) => id === response.suggestedDeal?.dealId);
+    return deal ? { dealId: deal.id, dealName: deal.name } : null;
   }
 
   loadSaved(transcriptId: string): Observable<Insight[] | null> {
@@ -64,11 +108,32 @@ export class InsightsApi {
     return this.http.put<void>(`${this.baseUrl}/transcriptions/${transcriptId}/insights`, body);
   }
 
-  loadOrExtract(transcriptId: string, text: string): Observable<Insight[]> {
+  loadOrExtract(
+    transcriptId: string,
+    text: string,
+    availableDeals: () => readonly AvailableDeal[] = () => [],
+  ): Observable<InsightsResult> {
     return this.loadSaved(transcriptId).pipe(
-      switchMap((saved) => (saved ? of(saved) : this.processInsights(text, transcriptId))),
+      switchMap((saved) =>
+        saved
+          ? of({ items: saved, suggestedDeal: null, requestedSuggestion: false })
+          : this.processInsights(text, transcriptId, availableDeals()),
+      ),
     );
   }
+}
+
+export function toAvailableDeals(deals: readonly HubSpotDeal[]): AvailableDeal[] {
+  const candidates = new Map<string, AvailableDeal>();
+  for (const deal of deals) {
+    const id = deal.dealId;
+    const name = typeof deal.dealName === 'string' ? deal.dealName.trim() : '';
+    if (typeof id !== 'string' || !id || id !== id.trim() || id.length > 255) continue;
+    if (!name || name.length > 255) continue;
+    if (!candidates.has(id)) candidates.set(id, { id, name });
+    if (candidates.size === 500) break;
+  }
+  return [...candidates.values()];
 }
 
 export function insightsErrorMessage(error: unknown): string {

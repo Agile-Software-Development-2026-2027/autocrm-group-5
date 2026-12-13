@@ -42,7 +42,10 @@
         [isLoading]="insightsLoading()"
         [error]="insightsError()"
         [canAddInsights]="hasValidTranscript()"
+        [suggestedDeal]="suggestedDeal()"
+        [dealApplicationDisabled]="dealApplicationDisabled()"
         (insightsChange)="onInsightsChange($event)"
+        (applyDeal)="applySuggestedDeal($event)"
       />
     </section>
   </div>
