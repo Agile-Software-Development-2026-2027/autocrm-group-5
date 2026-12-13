@@ -4,7 +4,7 @@
 
 AutoCRM helps a sales team move meeting content into HubSpot with less manual data entry. The application ingests Fireflies transcripts or transcribes uploaded audio, stores transcripts for review, extracts editable action points and tasks, and lets a user sync the reviewed content to a selected HubSpot Deal.
 
-This document describes the implementation in the repository as of the `SCRUM-127-Final-E2E` branch. It distinguishes implemented service behavior from UI and live-account behavior that still needs validation.
+This document describes the runtime architecture in `SCRUM-127-Final-E2E` and records the Suggested Deal feature being developed on `feat/SCRUM-135-suggested-deal`. That feature is not yet integrated into the SCRUM-127 branch. Implemented service behavior is distinguished from UI and live-account behavior that still needs validation.
 
 ## Runtime topology
 
@@ -58,8 +58,11 @@ The current upload page does **not** show or enforce a GDPR consent checkbox. A 
 1. The backend sends transcript text and available Deal context to the keypoints service.
 2. The keypoints service calls the configured LLM provider and validates the returned action points, tasks, and optional suggested Deal against the available Deal list.
 3. The backend persists the extracted insight data. The user can add, edit, or remove insight items in the review side panel; edited lists are sent to the backend and saved against the transcript.
+4. In the active review flow, the frontend shares one HubSpot Deal catalog across the review controls and sends the available Deals to extraction. It only displays a suggestion whose Deal ID matches that catalog. When saved insights already exist, a suggestion-only request omits the transcript ID so it cannot replace the saved insights.
 
-The extraction contract includes an optional suggested Deal, but the current frontend review UI does not render a Suggested Deal box. Deal selection for sync is handled by the review actions control.
+The SCRUM-135 feature branch adds a **Deal suggerito** card below the action points and tasks when extraction finds a matching Deal. **Applica** sets that Deal in both the selector and Deal Code field; it does not call the sync endpoint. Manual selection remains available. Editing the transcript or switching transcripts invalidates the prior suggestion so a delayed result cannot be applied to a different draft.
+
+In the current routes, the suggested Deal flow is enabled for the active transcript review after upload. The stored-transcript review route does not enable HubSpot review actions, so the suggestion flow is not requested there unless that route is changed.
 
 ### HubSpot sync
 
@@ -114,6 +117,6 @@ Workflow definitions show what CI runs; consult GitHub Actions for the latest ru
 - Run the complete stack using the requested Compose command and record the actual output/environment.
 - Exercise a real Fireflies transcript and a manual audio upload; verify Unified Inbox visibility and persistence after restarting containers.
 - Add and verify the GDPR consent checkbox before claiming the manual upload scenario meets the requested flow.
-- Add and verify the Suggested Deal panel in the review UI if it remains an acceptance requirement.
+- In Docker, verify the Suggested Deal card appears in the active review flow, that **Applica** updates both Deal fields without syncing, and that manual selection still works. Confirm whether suggestions must also appear when opening saved transcripts from the Unified Inbox.
 - Confirm whether action points should remain in the Note (current behavior) or also become native HubSpot Tasks (literal Jira acceptance wording).
 - On the agreed shared-account Deal, verify the Note body, task contents, associations, and returned IDs in HubSpot; attach screenshots and IDs to [the E2E report](docs/E2E_TEST_REPORT_S4.md).

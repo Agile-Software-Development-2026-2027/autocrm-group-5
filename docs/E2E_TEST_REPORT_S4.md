@@ -9,13 +9,13 @@
 
 **Not yet accepted as a completed live E2E run.** The user reports that Docker works and that one use case has been run on another computer. The run details, screenshots, transcript IDs, HubSpot Deal ID, Note IDs, Task IDs, and current CI run links were not available in this checkout. No real transcript, audio file, HubSpot record, screenshot, or ID is fabricated in this report.
 
-The repository code implements the main transcript-to-HubSpot path, but source review found checklist gaps that affect what can be claimed:
+The repository code implements the main transcript-to-HubSpot path. The current SCRUM-127 branch still has the following checklist gaps or integration work to resolve:
 
 1. The manual Audio Upload page has no GDPR consent checkbox or consent gate.
-2. The keypoints backend supports an optional `suggestedDeal`, but the Angular review page does not display a Suggested Deal box.
-3. HubSpot sync puts action points into the associated Note and creates native HubSpot Tasks only for items in the Tasks list. This matches the recent implementation PR but does not satisfy a literal reading of “all action points/tasks become Tasks.” Confirm the intended acceptance behavior with the engineer.
+2. The Suggested Deal feature is implemented on the active SCRUM-135 feature branch but is not yet included in this SCRUM-127 branch. It appears in the active review flow; the stored-transcript route does not enable HubSpot review actions and therefore does not request the suggestion.
+3. HubSpot sync puts action points into the associated Note and creates native HubSpot Tasks only for items in the Tasks list. Confirm whether the acceptance wording expects action points to become Tasks too.
 
-These are source-review findings, not runtime test results. See [ARCHITECTURE.md](../ARCHITECTURE.md) for the implemented flow.
+The feature branch's frontend run was reported as 285/285 tests passing across 18 files, with a successful production build; the PR description also reports a manual Docker/HubSpot check. These results have not been independently run on this SCRUM-127 branch. See [ARCHITECTURE.md](../ARCHITECTURE.md) for the feature behavior and route scope.
 
 ## Run status
 
@@ -25,7 +25,7 @@ These are source-review findings, not runtime test results. See [ARCHITECTURE.md
 | Fireflies transcript appears in Unified Inbox | Pending evidence | Record meeting title, transcript/job ID, and screenshot. |
 | Manual audio upload with GDPR consent checked | Blocked by missing UI control | Implement and verify the consent control, then record file name and transcript/job ID. Do not claim consent was checked in the current build. |
 | Both transcripts survive container restart | Pending | Record the two transcript IDs before and after restart and capture the Inbox. |
-| Transcript review, Suggested Deal, edited insights saved | Partly supported in code; live UI run pending | Add/verify Suggested Deal UI if required; record transcript ID and edited insight values after reload. |
+| Suggested Deal and edited insights in active review | Implemented on SCRUM-135 feature branch; integration and SCRUM-127 Docker verification pending | After integrating the feature, record transcript ID, suggested Deal, applied selector/code values, no-sync result, and saved insight values. |
 | Note and native Task records visible on target HubSpot Deal | Pending live HubSpot verification | Record Deal, Note, and Task IDs; verify the Note includes the full reviewed text and association type `214`, and each reviewed task has association type `216`. |
 | Screenshot evidence | Not supplied in this checkout | Save redacted screenshots under `docs/evidence/s4/` and link them below. |
 | GitHub Actions pipelines green | Not checked | Link the current backend/Python, frontend, and Docker workflow runs after they complete. Workflow definitions alone do not prove a green result. |
@@ -53,7 +53,7 @@ Synthetic transcripts can be used for a clearly labeled local rehearsal, but the
 
 3. Open `http://localhost:4200` and verify all Compose services are ready.
 4. Ingest a real Fireflies transcript and upload a real audio recording with the consent control checked (after it is implemented). Record both transcript IDs and capture the Unified Inbox.
-5. Open each transcript. Verify the Suggested Deal panel if implemented. Edit at least one action point or task, save, and reload to verify the saved value.
+5. After the Suggested Deal feature is integrated into this branch, open a transcript in the active review flow. Verify the card shows the matching Deal, click **Applica**, confirm the dropdown and Deal Code change without a sync request, and confirm manual Deal selection still works. Edit at least one action point or task, save, and reload to verify the saved value. The current stored-transcript route does not enable this suggestion flow; confirm whether that route is in scope.
 6. Select the `Progetto Corso di Informatica` Deal and sync. In HubSpot, inspect the Deal timeline: confirm the Note contains the full reviewed transcript and action points, and each reviewed task appears as a native Task linked to that Deal.
 7. Record the Deal ID, Note IDs, Task IDs, transcript IDs, and redacted screenshots. Restart the containers without deleting volumes, reopen the Inbox, and verify both transcripts remain.
 8. Link the latest passing GitHub Actions runs for backend/Python, frontend, and Docker Compose validation.
@@ -78,7 +78,7 @@ The current application includes these capabilities relevant to the demo:
 - Docker Compose starts the Angular frontend, Spring Boot backend, transcription service, and keypoints service together.
 - Fireflies transcripts and manually uploaded audio are supported as transcript sources. Saved transcripts are listed in the Unified Inbox and persisted in application data volumes.
 - The review flow supports transcript editing and extracting, adding, editing, or removing action points and tasks. Edited insight data is saved against its transcript; task due dates are supported.
-- The keypoints backend can return an optional Suggested Deal, although the current review UI does not show a Suggested Deal box.
+- The active review flow can show an AI-suggested HubSpot Deal. The **Applica** button selects it in the Deal dropdown and Deal Code without syncing; manual Deal selection remains available. Suggestions use the available Deal catalog, and stale responses are discarded after transcript edits or switches. This feature is on the SCRUM-135 branch and awaits integration into this SCRUM-127 branch; suggestions are not requested in the stored-transcript route.
 - HubSpot sync associates a Note containing the transcript and action points with the selected Deal (`214`) and creates native HubSpot Tasks for task items (`216`). Action points currently remain in the Note rather than becoming Tasks themselves.
 
 These are capabilities found in the repository code; the pending live run and evidence above are still needed to confirm the full Docker and shared-account workflow. The report focuses on implemented functionality rather than listing individual pull requests.

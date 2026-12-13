@@ -8,10 +8,11 @@ AutoCRM turns sales conversations into reviewed HubSpot CRM activity. It combine
 - Upload an audio recording for transcription. Supported extensions are MP3, WAV, M4A, OGG/OGA, OPUS, WEBM, FLAC, AAC, and MP4; the default upload limit is 100 MB.
 - Review and edit transcripts in the web application and browse saved transcripts in the Unified Inbox.
 - Extract and edit action points and tasks, including task due dates. The review UI saves edited insights to the backend.
+- In the active transcript review flow, receive an AI-suggested HubSpot Deal. **Applica** selects it in the Deal dropdown and Deal Code field without syncing; manual Deal selection remains available.
 - Select a HubSpot Deal and sync the reviewed transcript. AutoCRM creates an associated Note (association type `214`), appends action points to that Note, and creates native HubSpot Tasks (association type `216`) for task items.
 - Keep backend transcripts and insights in persistent Docker volumes across container restarts.
 
-The current UI and API have two gaps against the SCRUM-127 demo checklist: the manual upload screen does not currently request GDPR consent, and the extraction response can carry a suggested Deal but the review UI does not currently render a Suggested Deal box. See [the Sprint 4 E2E report](docs/E2E_TEST_REPORT_S4.md) for what still needs live verification and evidence.
+The suggested Deal is guidance only: applying it changes the selected destination but never starts synchronization. The feature is part of the active SCRUM-135 work; confirm it is integrated into the SCRUM-127 demo branch before presenting it from that branch. The manual upload screen still does not request GDPR consent. See [the Sprint 4 E2E report](docs/E2E_TEST_REPORT_S4.md) for remaining live verification and evidence.
 
 ## Start the Docker application
 
