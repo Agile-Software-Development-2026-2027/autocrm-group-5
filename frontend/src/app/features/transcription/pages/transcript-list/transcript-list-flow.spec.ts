@@ -136,6 +136,25 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
     expect(rows[1].textContent).toContain('Completata');
   });
 
+  it('should delete a transcript via its Delete button and refresh the list', async () => {
+    harness = await RouterTestingHarness.create('/transcriptions');
+    loadRows([manual, fireflies]);
+
+    const deleteButtons = page().querySelectorAll<HTMLButtonElement>('tbody button');
+    expect(deleteButtons).toHaveLength(2);
+    deleteButtons[0].click();
+
+    http.expectOne({ method: 'DELETE', url: `${endpoint}/${manual.jobId}` }).flush(null);
+    harness.detectChanges();
+
+    // deleting triggers a fresh GET of the list, which refetches the deal options too
+    loadRows([fireflies]);
+
+    const rows = Array.from(page().querySelectorAll('tbody tr'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain(fireflies.title);
+  });
+
   it('should offer to upload audio when no transcripts are stored', async () => {
     harness = await RouterTestingHarness.create('/transcriptions');
     loadRows([]);

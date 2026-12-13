@@ -9,10 +9,20 @@
     <app-audio-file-picker [disabled]="busy()" (fileSelected)="onFileSelected($event)" />
     <div class="upload-actions">
       <p>Potrai rivedere e correggere il testo prima di inviarlo.</p>
+
+      <label class="consent-checkbox">
+        <input
+          type="checkbox"
+          [checked]="consentGiven()"
+          (change)="onConsentChange($any($event.target).checked)"
+        />
+        <span>Confermo che tutti i partecipanti alla riunione hanno dato il consenso a registrare ed elaborare questo audio</span>
+      </label>
+
       <button
         [attr.aria-busy]="busy()"
         type="button"
-        [disabled]="!selectedFile() || busy()"
+        [disabled]="!canSubmit()"
         (click)="startTranscription()"
       >
         Invia e trascrivi <span aria-hidden="true">→</span>

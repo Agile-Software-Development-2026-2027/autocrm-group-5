@@ -74,4 +74,12 @@ public class InsightsService {
     public Optional<Instant> transcriptCreatedAt(String transcriptId) {
         return transcripts.findById(transcriptId).map(TranscriptEntity::getCreatedAt);
     }
+
+    @Transactional
+    public void deleteTranscript(String transcriptId) {
+        insights.deleteById(transcriptId);
+        log.info("Deleted insights for transcript with id: {}", transcriptId);
+        transcripts.deleteById(transcriptId);
+        log.info("Deleted transcript with id: {}", transcriptId);
+    }
 }

@@ -10,6 +10,7 @@ import it.devmethodologies.meetingingestor.service.impl.InsightsService;
 import it.devmethodologies.meetingingestor.service.impl.TranscriptionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/transcriptions")
 @CrossOrigin(origins = "*")
@@ -37,6 +39,17 @@ public class TranscriptionController {
         this.transcriptionService = transcriptionService;
         this.insightsService = insightsService;
         this.maxSizeBytes = maxSizeMb * 1024 * 1024;
+    }
+
+
+    @DeleteMapping("/{jobId}")
+    public ResponseEntity<?> deleteTranscript(@PathVariable String jobId) {
+        log.info("Deleting transcript with id: {}", jobId);
+        if (transcriptionService.findJob(jobId).isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Job ID not found."));
+        }
+        insightsService.deleteTranscript(jobId);
+        return ResponseEntity.ok().build();
     }
 
     //SCRUM-76 : Status of a Job
