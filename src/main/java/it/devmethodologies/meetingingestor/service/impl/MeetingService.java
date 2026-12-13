@@ -51,7 +51,7 @@ public class MeetingService {
 
 
         Transcript transcript = transcriptSource.getTranscript(meetingId);
-        log.info("RECEIVED Transcript From Fireflies: {}", transcript);
+        log.info("Received Fireflies transcript for meeting {}", meetingId);
 
 
         String formattedText = transcript.sentences().stream()
