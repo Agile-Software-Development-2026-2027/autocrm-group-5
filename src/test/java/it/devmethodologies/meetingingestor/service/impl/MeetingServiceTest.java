@@ -40,7 +40,7 @@ class MeetingServiceTest {
 
     @BeforeEach
     void setUp() {
-        meetingService = new MeetingService(transcriptSource, jobRepository, "test-hubspot-token");
+        meetingService = new MeetingService(transcriptSource, jobRepository);
     }
 
     @Test
