@@ -147,10 +147,8 @@ describe('Stored transcript list and editor with mocked HTTP', () => {
     http.expectOne({ method: 'DELETE', url: `${endpoint}/${manual.jobId}` }).flush(null);
     harness.detectChanges();
 
-    // deleting triggers a fresh GET of the list; the deal selector stays mounted
-    // (fireflies is still selectable), so no new deals fetch happens here.
-    listRequest().flush([fireflies]);
-    harness.detectChanges();
+    // deleting triggers a fresh GET of the list, which refetches the deal options too
+    loadRows([fireflies]);
 
     const rows = Array.from(page().querySelectorAll('tbody tr'));
     expect(rows).toHaveLength(1);
