@@ -2,97 +2,76 @@
 
 - **Prepared:** 2026-12-13
 - **Branch:** `SCRUM-127-Final-E2E`
-- **Target Deal:** `Progetto Corso di Informatica` (requested; Deal ID not yet recorded)
-- **Purpose:** Track the requested Docker Compose and HubSpot end-to-end demonstration without presenting unobserved results as passes.
+- **Target Deal:** `Progetto Corso di Informatica`
+- **HubSpot Deal ID:** `554343231687`
+- **Evidence source:** screenshots supplied by the user in this chat; observations below are limited to what is visible in those images.
 
-## Result at preparation time
+## E2E outcome
 
-**Not yet accepted as a completed live E2E run.** The user reports that Docker works and that one use case has been run on another computer. The run details, screenshots, transcript IDs, HubSpot Deal ID, Note IDs, Task IDs, and current CI run links were not available in this checkout. No real transcript, audio file, HubSpot record, screenshot, or ID is fabricated in this report.
+The supplied screenshots show the main demo flow working across Fireflies/manual transcript intake, review, Suggested Deal selection, HubSpot Note creation, and native HubSpot Task activity. The upload screenshot shows the participant-consent checkbox selected. The screenshots do not show every required verification: the exact `docker compose up --build` startup command, transcript/job IDs, Task IDs, persistence across container restart, or current GitHub Actions results are not captured.
 
-The repository code implements the main transcript-to-HubSpot path. The current SCRUM-127 branch still has the following checklist gaps or integration work to resolve:
+The screenshot files arrived embedded in the chat and are not available as local image files in this checkout. The report records their visible evidence, but the images themselves still need to be copied into `docs/evidence/s4/` before a repository reviewer can open them from GitHub.
 
-1. The manual Audio Upload page has no GDPR consent checkbox or consent gate.
-2. The Suggested Deal feature is implemented on the active SCRUM-135 feature branch but is not yet included in this SCRUM-127 branch. It appears in the active review flow; the stored-transcript route does not enable HubSpot review actions and therefore does not request the suggestion.
-3. HubSpot sync puts action points into the associated Note and creates native HubSpot Tasks only for items in the Tasks list. Confirm whether the acceptance wording expects action points to become Tasks too.
+## Scenarios and visible evidence
 
-The feature branch's frontend run was reported as 285/285 tests passing across 18 files, with a successful production build; the PR description also reports a manual Docker/HubSpot check. These results have not been independently run on this SCRUM-127 branch. See [ARCHITECTURE.md](../ARCHITECTURE.md) for the feature behavior and route scope.
-
-## Run status
-
-| Check | Status | Evidence / next step |
+| Scenario | Visible evidence | Result and limits |
 | --- | --- | --- |
-| `docker compose up --build` starts the full stack | User reports Docker is working; not run in this session | Capture the command and successful service startup on the demo machine. |
-| Fireflies transcript appears in Unified Inbox | Pending evidence | Record meeting title, transcript/job ID, and screenshot. |
-| Manual audio upload with GDPR consent checked | Blocked by missing UI control | Implement and verify the consent control, then record file name and transcript/job ID. Do not claim consent was checked in the current build. |
-| Both transcripts survive container restart | Pending | Record the two transcript IDs before and after restart and capture the Inbox. |
-| Suggested Deal and edited insights in active review | Implemented on SCRUM-135 feature branch; integration and SCRUM-127 Docker verification pending | After integrating the feature, record transcript ID, suggested Deal, applied selector/code values, no-sync result, and saved insight values. |
-| Note and native Task records visible on target HubSpot Deal | Pending live HubSpot verification | Record Deal, Note, and Task IDs; verify the Note includes the full reviewed text and association type `214`, and each reviewed task has association type `216`. |
-| Screenshot evidence | Not supplied in this checkout | Save redacted screenshots under `docs/evidence/s4/` and link them below. |
-| GitHub Actions pipelines green | Not checked | Link the current backend/Python, frontend, and Docker workflow runs after they complete. Workflow definitions alone do not prove a green result. |
+| Fireflies transcript | Unified Inbox screenshot shows `Sprint 3 Review`, source `Fireflies`, status `Completata`. The HubSpot timeline screenshot shows a note containing speaker-labelled meeting text. | Transcript intake and completed Inbox entry are visually confirmed. Transcript/job ID and this note's HubSpot ID are not visible. |
+| Manual audio upload with consent | Audio Upload screenshot shows `call_01_primo_incontro.wav` selected and the participant-consent checkbox checked. | Consent UI and the selected-file state are visually confirmed. The screenshot does not show the upload response or job ID. |
+| Transcript review, insights, and Suggested Deal | Review screenshot shows an editable transcript, one action point, two tasks with due dates, the `Deal suggerito` card for `Progetto Corso di Informatica`, and the same Deal selected in the HubSpot dropdown and Deal Code (`554343231687`). | Review/insight state and selected destination are visually confirmed. The screenshot does not establish that **Applica** was clicked or independently verify that no sync request occurred. |
+| HubSpot synchronization | Review success message shows Note ID `559942253778`. The HubSpot Deal activity screenshot shows a Note and native Task entries, including `Selezionare tre registrazioni e inviare i relativi deal di HubSpot` (due `17/12/2026`) and `Preparare l'ambiente di prova e inviare una breve guida introduttiva` (due `18/12/2026`). | Deal Note and Task activity are visually confirmed on the target Deal. Task IDs and association type IDs are not visible in the screenshots. The Note ID is recorded from the review success panel. |
+| Additional manual rehearsal files | Unified Inbox screenshot shows completed manual entries including `autocrm-demo-call.wav`, `call_01_primo_incontro.wav`, and `file_example_MP3_700KB.mp3`. | Multiple completed manual transcript rows are visible. Filenames alone do not prove separate real-world meetings; generated/synthetic audio should be labeled as rehearsal data. |
 
-## Scenario plan and evidence
+## Screenshots referenced
 
-The request asks for two or three realistic use cases. The user currently has one use case on another computer and may capture evidence there later. The table below is intentionally a run sheet until the live runs and evidence are supplied.
+These are labels for the screenshots supplied in chat; image files have not yet been added to the repository.
 
-| Scenario | Input | Steps | Status / evidence |
-| --- | --- | --- | --- |
-| A — Fireflies call | A real authorized Fireflies meeting transcript | Start the full stack with `docker compose up --build`; confirm ingestion in Unified Inbox; open it; review/edit action points or tasks; sync to `Progetto Corso di Informatica`; inspect the Deal timeline. Restart containers and check the transcript remains. | Pending. Meeting title, transcript ID, Deal ID, Note ID, Task IDs, and screenshots: **not recorded**. |
-| B — Manual recording | A real authorized audio recording | Upload through Audio Upload after the required consent UI is available; confirm the transcript appears in Unified Inbox; edit and save insights; sync and inspect the same Deal; restart containers and re-check persistence. | Pending and blocked at consent step in the current UI. File/transcript and HubSpot IDs: **not recorded**. |
-| C — Optional second Fireflies call | A second real authorized meeting, if available | Repeat Scenario A with a distinct meeting and confirm the second transcript and CRM objects are independently associated with the target Deal. | Optional; not run. |
+1. **Upload consent:** `call_01_primo_incontro.wav` selected; participant consent checked.
+2. **Transcript review and sync result:** transcript, action point/task panel, target Deal, and Note ID `559942253778`.
+3. **HubSpot Deal activity:** target Deal and Note/Task timeline entries.
+4. **Suggested Deal:** suggested Deal card and Deal selection fields populated with the target Deal.
+5. **Unified Inbox:** completed Fireflies and manual transcript rows.
+6. **Compose logs:** backend logs displayed with `docker compose logs -f backend`; the image shows transcript deletion log entries, not a before/after container restart comparison.
 
-Synthetic transcripts can be used for a clearly labeled local rehearsal, but they do not count as real Fireflies or manual-audio acceptance evidence. Do not substitute invented IDs or screenshots for the live run.
+Before publishing the report, copy the original images into `docs/evidence/s4/` and replace these references with repository-relative image links. Redact participant names or other personal data if the evidence will be public.
 
-## Live walkthrough to complete
+## Persistence, deletion, and privacy
 
-1. Confirm `.env` has the integration credentials on the demo machine; do not copy credentials into this report.
-2. From the repository root, start the stack using only:
+- The Inbox screenshot shows multiple completed transcript rows, but no evidence was supplied showing the same transcript IDs before and after a container restart. Persistence remains **not verified by the supplied screenshots**.
+- The terminal image shows transcript/insight deletion log entries. It does not show which UI action initiated deletion or prove that a particular record is absent afterward.
+- The upload screenshot visually confirms that the consent checkbox was checked for the shown manual upload.
+- The application provides transcript deletion from the Inbox, removal of linked insights, temporary audio cleanup after processing, and safeguards against logging transcript bodies or API secrets. See [Privacy & GDPR Compliance](privacy-compliance.md).
 
-   ```sh
-   docker compose up --build
-   ```
+## Functionality included in the current branch
 
-3. Open `http://localhost:4200` and verify all Compose services are ready.
-4. Ingest a real Fireflies transcript and upload a real audio recording with the consent control checked (after it is implemented). Record both transcript IDs and capture the Unified Inbox.
-5. After the Suggested Deal feature is integrated into this branch, open a transcript in the active review flow. Verify the card shows the matching Deal, click **Applica**, confirm the dropdown and Deal Code change without a sync request, and confirm manual Deal selection still works. Edit at least one action point or task, save, and reload to verify the saved value. The current stored-transcript route does not enable this suggestion flow; confirm whether that route is in scope.
-6. Select the `Progetto Corso di Informatica` Deal and sync. In HubSpot, inspect the Deal timeline: confirm the Note contains the full reviewed transcript and action points, and each reviewed task appears as a native Task linked to that Deal.
-7. Record the Deal ID, Note IDs, Task IDs, transcript IDs, and redacted screenshots. Restart the containers without deleting volumes, reopen the Inbox, and verify both transcripts remain.
-8. Link the latest passing GitHub Actions runs for backend/Python, frontend, and Docker Compose validation.
+- Docker Compose runs the Angular frontend, Spring Boot backend, transcription service, and keypoints service.
+- Fireflies webhook ingestion and manual audio upload both feed transcripts into the Unified Inbox.
+- Manual audio upload requires participant-consent confirmation in the UI.
+- Transcript edits trigger debounced AI insight extraction. Action points and tasks can be added, edited, and saved; task due dates are displayed.
+- The active review flow can show an AI-suggested HubSpot Deal. **Applica** fills the Deal dropdown and Deal Code without synchronizing; manual selection remains available. Stale suggestions are discarded after transcript edits or transcript switches.
+- HubSpot sync creates a Deal Note (`214`) containing the transcript and action points, and native HubSpot Tasks (`216`) for task items. The screenshots show the Note/Task activity but do not expose association type IDs or Task IDs.
+- Users can delete saved transcripts and their insights from the Unified Inbox. Temporary uploaded audio is removed after processing.
+- The real-time insight agent flow sends the current transcript to the keypoints service after edits and refreshes the action point/task preview for review.
 
-## Evidence to add after the live run
+## Automated checks reported
 
-| Artifact | Value |
-| --- | --- |
-| Fireflies meeting title and transcript ID | Pending |
-| Manual audio file name and transcript ID | Pending |
-| Target Deal name and HubSpot Deal ID | `Progetto Corso di Informatica` / pending |
-| HubSpot Note ID(s), association type, and verification screenshot | Pending |
-| HubSpot Task ID(s), association type, and verification screenshot | Pending |
-| Transcript IDs before and after container restart | Pending |
-| Screenshots | Pending under `docs/evidence/s4/` |
-| CI run URLs and results | Pending |
+The user supplied a local frontend run with:
 
-## Functionality implemented in the current build
+- `npm ci`
+- `npm run test:ci`: **285 tests passed across 18 files**.
+- `npm run build`: production build completed successfully.
 
-The current application includes these capabilities relevant to the demo:
+The run output also reported one moderate npm audit vulnerability and install-script approval warnings. The frontend results were not rerun by this report after merging the newest main changes. Maven/JUnit, Python pytest/Django, Docker image build validation, and current GitHub Actions status are not evidenced here and must be checked before claiming all CI acceptance criteria are green.
 
-- Docker Compose starts the Angular frontend, Spring Boot backend, transcription service, and keypoints service together.
-- Fireflies transcripts and manually uploaded audio are supported as transcript sources. Saved transcripts are listed in the Unified Inbox and persisted in application data volumes.
-- The review flow supports transcript editing and extracting, adding, editing, or removing action points and tasks. Edited insight data is saved against its transcript; task due dates are supported.
-- The active review flow can show an AI-suggested HubSpot Deal. The **Applica** button selects it in the Deal dropdown and Deal Code without syncing; manual Deal selection remains available. Suggestions use the available Deal catalog, and stale responses are discarded after transcript edits or switches. This feature is on the SCRUM-135 branch and awaits integration into this SCRUM-127 branch; suggestions are not requested in the stored-transcript route.
-- HubSpot sync associates a Note containing the transcript and action points with the selected Deal (`214`) and creates native HubSpot Tasks for task items (`216`). Action points currently remain in the Note rather than becoming Tasks themselves.
+## Remaining evidence to complete acceptance
 
-These are capabilities found in the repository code; the pending live run and evidence above are still needed to confirm the full Docker and shared-account workflow. The report focuses on implemented functionality rather than listing individual pull requests.
+1. Add the supplied screenshots to `docs/evidence/s4/` and link them in this report.
+2. Record Fireflies/manual transcript IDs and Task IDs; capture the HubSpot association details if acceptance requires proving types `214` and `216` directly.
+3. Capture the initial `docker compose up --build` startup and verify transcript IDs remain after stopping/restarting the stack without deleting volumes.
+4. Check the latest backend/Python, frontend, and Docker GitHub Actions runs and link the green results.
+5. Confirm whether the Suggested Deal card is required when opening a saved transcript from the Unified Inbox. The current route enables the suggestion flow in active transcript review, while the stored-transcript route does not enable HubSpot review actions.
+6. Confirm the acceptance wording for action points: current behavior adds them to the Deal Note; only task items become native HubSpot Tasks.
 
-## Automated test and CI status
+## Recent report context
 
-No automated suite or Docker build was run while preparing this report. The repository defines these workflows:
-
-- `.github/workflows/ci.yml`: Maven verification, transcription-service pytest, and keypoints Django tests.
-- `.github/workflows/frontend-ci.yml`: Vitest/HTTP mock tests and Angular production build.
-- `.github/workflows/docker-ci.yml`: `docker compose config --quiet` and Compose image builds.
-
-The current green/red state must be read from GitHub Actions. A local workflow file or the previous Sprint 3 report is not evidence that these current pipelines passed.
-
-## Prior report context
-
-`docs/E2E_TEST_REPORT_S3.md` records a December 2, 2026 Sprint 3 run against a different Deal and predates some functionality summarized above. It is useful historical context but does not establish SCRUM-127 Sprint 4 acceptance.
+`docs/E2E_TEST_REPORT_S3.md` records an earlier Sprint 3 run against a different Deal. This Sprint 4 report uses the newer target Deal and records the user-supplied screenshots without treating the screenshots as proof of restart persistence or green CI.
