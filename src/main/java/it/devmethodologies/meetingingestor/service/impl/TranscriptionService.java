@@ -97,6 +97,7 @@ public class TranscriptionService {
         CompletableFuture
                 .supplyAsync(() -> engine.transcribe(audioFile, lang), executor)
                 .orTimeout(timeout.toMillis(), TimeUnit.MILLISECONDS)
+//                when the trascription is complete save it in db by retrieving the job by id and updating its status to done or failed
                 .whenComplete((transcript, error) -> finish(id, audioFile, transcript, error));
         return id;
     }

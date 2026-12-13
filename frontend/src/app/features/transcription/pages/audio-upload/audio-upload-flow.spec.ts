@@ -72,8 +72,17 @@ describe('Upload → processing → Review with mocked HTTP', () => {
     harness.detectChanges();
   }
 
+  function checkConsent(checked = true): void {
+    const checkbox =
+      harness.routeNativeElement!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    checkbox.checked = checked;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    harness.detectChanges();
+  }
+
   function startJob(): void {
     selectFile();
+    checkConsent();
     button().click();
     harness.detectChanges();
     http
@@ -91,14 +100,29 @@ describe('Upload → processing → Review with mocked HTTP', () => {
     expect(button().disabled).toBe(false);
   }
 
-  it('should not send HTTP before a valid file and an explicit upload click', () => {
+  it('should not send HTTP before a valid file, consent, and an explicit upload click', () => {
     expect(button().disabled).toBe(true);
     button().click();
     http.expectNone(() => true);
 
     selectFile();
+    expect(button().disabled).toBe(true);
+    http.expectNone(() => true);
+
+    checkConsent();
     expect(button().disabled).toBe(false);
     http.expectNone(() => true);
+  });
+
+  it('should keep the upload button disabled until the consent checkbox is checked, and re-disable it if unchecked', () => {
+    selectFile();
+    expect(button().disabled).toBe(true);
+
+    checkConsent();
+    expect(button().disabled).toBe(false);
+
+    checkConsent(false);
+    expect(button().disabled).toBe(true);
   });
 
   it('should show processing and navigate to the real editor with backend text', async () => {
@@ -148,6 +172,7 @@ describe('Upload → processing → Review with mocked HTTP', () => {
 
   it('should let the backend reject formats accepted by the MIME-based picker', () => {
     selectFile('registrazione.aiff', 'audio/aiff');
+    checkConsent();
     button().click();
     http
       .expectOne('/api/transcriptions/upload')
@@ -162,6 +187,7 @@ describe('Upload → processing → Review with mocked HTTP', () => {
 
   it('should display a readable network failure', () => {
     selectFile();
+    checkConsent();
     button().click();
     http.expectOne('/api/transcriptions/upload').error(new ProgressEvent('error'));
     expectUploadError('Impossibile raggiungere il backend');
@@ -202,6 +228,7 @@ describe('Upload → processing → Review with mocked HTTP', () => {
       text: 'Vecchio risultato.',
     });
     selectFile();
+    checkConsent();
     const uploadButton = button();
     uploadButton.click();
     harness.detectChanges();
@@ -218,6 +245,7 @@ describe('Upload → processing → Review with mocked HTTP', () => {
 
   it('should allow a fresh upload after a backend error', async () => {
     selectFile();
+    checkConsent();
     button().click();
     http
       .expectOne('/api/transcriptions/upload')

@@ -64,6 +64,29 @@ class TranscriptionControllerTest {
         Files.deleteIfExists(savedFile.getValue());
     }
 
+    // GDPR right-to-erasure: deleting an existing transcript returns 200 and removes insights + the transcript
+    @Test
+    void deleteTranscriptReturns200AndDeletesEverything() throws Exception {
+        when(transcriptionService.findJob("job-123")).thenReturn(Optional.of(TranscriptionJob.processing("job-123")));
+
+        mockMvc.perform(delete("/api/transcriptions/job-123"))
+                .andExpect(status().isOk());
+
+        verify(insightsService).deleteTranscript("job-123");
+    }
+
+    // GDPR right-to-erasure: deleting an unknown job id returns 404 and nothing is deleted
+    @Test
+    void deleteTranscriptReturns404ForUnknownJob() throws Exception {
+        when(transcriptionService.findJob("unknown-id")).thenReturn(Optional.empty());
+
+        mockMvc.perform(delete("/api/transcriptions/unknown-id"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("Job ID not found."));
+
+        verify(insightsService, never()).deleteTranscript(any());
+    }
+
     // SCRUM-56: a non-audio file is rejected with 400 and no job is started
     @Test
     void nonAudioFileReturns400() throws Exception {

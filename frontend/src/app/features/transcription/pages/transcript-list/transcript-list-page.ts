@@ -64,6 +64,16 @@ export class TranscriptListPage {
     () => !this.busy() && !!this.dealCode().trim() && this.selectedTranscripts().length > 0,
   );
 
+
+  protected delete(jobId: string): void {
+    this.api.deleteTranscript(jobId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reload.next(),
+        error: () => {},
+      });
+  }
+
   protected retry(): void {
     this.reload.next();
   }

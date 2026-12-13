@@ -62,10 +62,14 @@ public class ExtractionController {
 
     @PostMapping
     public ExtractionResponse extract(@Valid @RequestBody ExtractionRequest request) {
+
+        log.info("Extracting insights for transcript {} (meeting date: {})", request.transcriptId(), request.meetingDate());
+
         String transcriptId = request.transcriptId();
         boolean saveRequested = transcriptId != null && !transcriptId.isBlank();
 
         // Check before calling the LLM, so an unknown id costs no Gemini quota
+        // insights -> action points + tasks
         if (saveRequested && !insightsService.transcriptExists(transcriptId)) {
             throw new TranscriptNotFoundException();
         }
@@ -105,11 +109,10 @@ public class ExtractionController {
         }
     }
 
-    static class TranscriptNotFoundException extends RuntimeException {
-    }
 
-    static class InsightsNotSavedException extends RuntimeException {
-    }
+
+
+//    ######## JUST TO HANDLE EXCEPTIONS AND RETURN JSON ERRORS ########
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> invalid(MethodArgumentNotValidException e) {
@@ -122,6 +125,7 @@ public class ExtractionController {
     public ResponseEntity<Map<String, String>> unreadable() {
         return error(HttpStatus.BAD_REQUEST, "The request body is not valid JSON.", "invalid_request");
     }
+
     @ExceptionHandler(TranscriptNotFoundException.class)
     public ResponseEntity<Map<String, String>> transcriptNotFound() {
         return error(HttpStatus.NOT_FOUND, "Transcript not found.", "transcript_not_found");
@@ -151,6 +155,13 @@ public class ExtractionController {
         // Details only in the logs; the caller gets a generic message.
         log.error("keypoints-services unavailable", e);
         return error(HttpStatus.BAD_GATEWAY, "The extraction service is not available.", "extraction_unavailable");
+    }
+
+
+    static class TranscriptNotFoundException extends RuntimeException {
+    }
+
+    static class InsightsNotSavedException extends RuntimeException {
     }
 
     private static ResponseEntity<Map<String, String>> error(HttpStatus status, String message, String code) {

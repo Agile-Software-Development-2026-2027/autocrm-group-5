@@ -30,6 +30,7 @@
               <th class="title-column" role="columnheader" scope="col">Titolo</th>
               <th class="source-column" role="columnheader" scope="col">Sorgente</th>
               <th role="columnheader" scope="col">Stato</th>
+              <th role="columnheader" scope="col">Azioni</th>
             </tr>
           </thead>
           <tbody role="rowgroup">
@@ -74,6 +75,10 @@
                   @if (reason) {
                     <p class="reason">{{ reason }}</p>
                   }
+                </td>
+                <td role="cell">
+                  <span class="mobile-label" aria-hidden="true">Azioni</span>
+                  <button type="button" (click)="delete(row.jobId)">Delete</button>
                 </td>
               </tr>
             }
