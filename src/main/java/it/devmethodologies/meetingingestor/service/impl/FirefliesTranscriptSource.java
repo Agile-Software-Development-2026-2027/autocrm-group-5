@@ -25,7 +25,6 @@ public class FirefliesTranscriptSource implements TranscriptSource {
                 id
                 title
                 date
-                participants
                 sentences {
                   speaker_name
                   text

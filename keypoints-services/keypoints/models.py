@@ -1,14 +1,9 @@
 import hashlib
-import uuid
 
 from django.db import models
 
 # Create your models here.
 class Transcript(models.Model):
-
-    # Random UUID instead of 1, 2, 3...: ids can't be guessed or enumerated
-    # comment this row if you want  use model id key
-    # id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
     # The original transcript (large amount of text)
     text = models.TextField()
