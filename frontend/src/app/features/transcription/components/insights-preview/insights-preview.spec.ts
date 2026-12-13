@@ -40,6 +40,27 @@ describe('InsightsPreview', () => {
     expect(component.insights()).toEqual([]);
   });
 
+  it('shows the deal at the bottom and emits its id only when applying is enabled', () => {
+    const applied = vi.fn();
+    component.applyDeal.subscribe(applied);
+    expect(element.querySelector('.suggested-deal')).toBeNull();
+    setInputs({ suggestedDeal: { dealId: '101', dealName: 'Acme' } });
+    const card = element.querySelector<HTMLElement>('.suggested-deal')!;
+    expect(card.parentElement?.lastElementChild).toBe(card);
+    expect(card.textContent).toContain('Deal suggerito');
+    expect(card.textContent).toContain('Acme');
+    const button = card.querySelector('button')!;
+    expect(button.textContent?.trim()).toBe('Applica');
+    expect(applied).not.toHaveBeenCalled();
+    setInputs({ dealApplicationDisabled: true });
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(applied).not.toHaveBeenCalled();
+    setInputs({ dealApplicationDisabled: false });
+    button.click();
+    expect(applied).toHaveBeenCalledExactlyOnceWith('101');
+  });
+
   it('renders real action points and tasks in separate lists with counts', () => {
     const insights: Insight[] = [
       { id: 'ap-0', type: 'ACTION_POINT', text: 'Confermare sconto 10%' },

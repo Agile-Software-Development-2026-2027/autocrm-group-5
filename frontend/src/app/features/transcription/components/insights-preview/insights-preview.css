@@ -78,6 +78,15 @@
   color: var(--color-ink);
 }
 
+.suggested-deal {
+  margin-top: 1rem;
+}
+
+.suggested-deal p {
+  padding: 0.65rem 0.9rem;
+  overflow-wrap: anywhere;
+}
+
 .group-icon {
   color: var(--color-brand);
 }

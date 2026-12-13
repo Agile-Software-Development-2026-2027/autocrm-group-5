@@ -6,7 +6,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { API_BASE_URL } from '../../../../core/config/api-base-url';
 import { of, Subject, throwError } from 'rxjs';
-import { Insight } from '../../models/insight';
+import { Insight, InsightsResult } from '../../models/insight';
 import { InsightsApi } from '../../data-access/insight-api';
 import { InsightsPreview } from '../../components/insights-preview/insights-preview';
 import { Mocked } from 'vitest';
@@ -25,8 +25,12 @@ describe('TranscriptReviewPage', () => {
         {
           provide: InsightsApi,
           useValue: {
-            loadOrExtract: vi.fn().mockReturnValue(of([])),
-            processInsights: vi.fn().mockReturnValue(of([])),
+            loadOrExtract: vi
+              .fn()
+              .mockReturnValue(of({ items: [], suggestedDeal: null, requestedSuggestion: true })),
+            processInsights: vi
+              .fn()
+              .mockReturnValue(of({ items: [], suggestedDeal: null, requestedSuggestion: true })),
             saveInsights: vi.fn().mockReturnValue(of(undefined)),
           },
         },
@@ -210,7 +214,7 @@ describe('TranscriptReviewPage', () => {
   });
 
   describe('Insights section', () => {
-    let insightsApiResponses: Subject<Insight[]>[];
+    let insightsApiResponses: Subject<InsightsResult>[];
     let insightsApi: Mocked<InsightsApi>;
 
     const actionPoint = (): Insight => ({
@@ -226,7 +230,7 @@ describe('TranscriptReviewPage', () => {
       insightsApi = TestBed.inject(InsightsApi) as Mocked<InsightsApi>;
 
       const pendingResponse = () => {
-        const response = new Subject<Insight[]>();
+        const response = new Subject<InsightsResult>();
         insightsApiResponses.push(response);
         return response;
       };
@@ -244,7 +248,11 @@ describe('TranscriptReviewPage', () => {
     }
 
     function respond(index: number, insights: Insight[]): void {
-      insightsApiResponses[index].next(insights);
+      insightsApiResponses[index].next({
+        items: insights,
+        suggestedDeal: null,
+        requestedSuggestion: false,
+      });
       insightsApiResponses[index].complete();
       fixture.detectChanges();
     }
@@ -288,7 +296,11 @@ describe('TranscriptReviewPage', () => {
         setTranscript({ id: 'job-53', text: 'Trascrizione ricevuta.' });
 
         expect(insightsApi.loadOrExtract).toHaveBeenCalledTimes(1);
-        expect(insightsApi.loadOrExtract).toHaveBeenCalledWith('job-53', 'Trascrizione ricevuta.');
+        expect(insightsApi.loadOrExtract).toHaveBeenCalledWith(
+          'job-53',
+          'Trascrizione ricevuta.',
+          expect.any(Function),
+        );
         expect(insightsApi.processInsights).not.toHaveBeenCalled();
       });
 
@@ -378,7 +390,7 @@ describe('TranscriptReviewPage', () => {
         editAndWaitDebounce('Testo corretto.');
 
         expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo corretto.', 'job-53');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo corretto.', 'job-53', []);
       });
 
       it('skips the lookup of the saved insights, which are stale', () => {
@@ -396,13 +408,13 @@ describe('TranscriptReviewPage', () => {
         vi.advanceTimersByTime(1000);
 
         expect(insightsApi.processInsights).toHaveBeenCalledTimes(1);
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo finale.', 'job-53');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo finale.', 'job-53', []);
       });
 
       it('sends the trimmed text', () => {
         editAndWaitDebounce('  Testo con spazi.  \n');
 
-        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo con spazi.', 'job-53');
+        expect(insightsApi.processInsights).toHaveBeenCalledWith('Testo con spazi.', 'job-53', []);
       });
 
       it('does not repeat the request when only whitespace changes', () => {

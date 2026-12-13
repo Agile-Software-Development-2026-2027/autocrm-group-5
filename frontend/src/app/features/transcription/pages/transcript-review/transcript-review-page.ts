@@ -9,6 +9,7 @@ import {
   Signal,
   signal,
   untracked,
+  viewChild,
   WritableSignal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -17,13 +18,26 @@ import { TranscriptReviewActions } from '../../components/transcript-review-acti
 import { TranscriptionSession } from '../../data-access/transcription-session';
 import { TranscriptSource } from '../../models/transcript-source';
 import { InsightsPreview } from '../../components/insights-preview/insights-preview';
-import { InsightsApi, insightsErrorMessage } from '../../data-access/insight-api';
-import { Insight, InsightsState } from '../../models/insight';
-import { Subscription } from 'rxjs/internal/Subscription';
+import { InsightsApi, insightsErrorMessage, toAvailableDeals } from '../../data-access/insight-api';
+import {
+  REVIEW_DEALS,
+  TranscriptApprovalApi,
+  loadDealList,
+} from '../../data-access/transcript-approval-api';
+import { Insight, InsightsResult, InsightsState, SuggestedDeal } from '../../models/insight';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject } from 'rxjs/internal/Subject';
-import { debounceTime, distinctUntilChanged, map } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  EMPTY,
+  Subject,
+  Subscription,
+  catchError,
+  debounceTime,
+  filter,
+  shareReplay,
+  switchMap,
+  take,
+} from 'rxjs';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 
 interface ReviewDraft {
   readonly id: string;
@@ -31,10 +45,18 @@ interface ReviewDraft {
   readonly text: string;
 }
 
+type ReviewSnapshot = TranscriptSource & { readonly revision: number };
+
 @Component({
   selector: 'app-transcript-review-page',
   standalone: true,
   imports: [TranscriptEditor, TranscriptReviewActions, RouterLink, InsightsPreview],
+  providers: [
+    {
+      provide: REVIEW_DEALS,
+      useFactory: () => loadDealList().pipe(shareReplay({ bufferSize: 1, refCount: true })),
+    },
+  ],
   templateUrl: './transcript-review-page.html',
   styleUrl: './transcript-review-page.css',
 })
@@ -46,6 +68,14 @@ export class TranscriptReviewPage {
   private readonly session = inject(TranscriptionSession);
   private readonly discardedId = signal<string | null>(null);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly reviewDeals$ = inject(REVIEW_DEALS);
+  private readonly syncInProgress = inject(TranscriptApprovalApi).syncInProgress;
+  private readonly reviewActions = viewChild(TranscriptReviewActions);
+  private readonly suggestionRevision = signal(0);
+  private readonly suggestion = signal<{ source: ReviewSnapshot; deal: SuggestedDeal } | null>(
+    null,
+  );
+  private suggestionSubscription?: Subscription;
 
   // insights
   private readonly insightApi: InsightsApi = inject(InsightsApi);
@@ -73,35 +103,29 @@ export class TranscriptReviewPage {
   });
   // -
 
-  private readonly textChanges$ = new Subject<TranscriptSource>();
+  private readonly textChanges$ = new Subject<ReviewSnapshot>();
+  private lastDebouncedSource?: ReviewSnapshot;
+  private readonly reviewSource = computed(() => this.transcript(), {
+    equal: (a, b) => a?.id === b?.id && a?.text.trim() === b?.text.trim(),
+  });
 
   constructor() {
     effect(() => {
-      const t = this.transcript();
-      if (t) {
-        untracked(() => this.onTranscriptReady(t));
-      }
+      const source = this.actionsEnabled() ? this.reviewSource() : this.transcript();
+      untracked(() => {
+        this.invalidateSuggestion();
+        if (source) this.loadInsights(source);
+      });
     });
 
     this.textChanges$
-      .pipe(
-        debounceTime(1000),
-        map((value) => {
-          return {
-            ...value,
-            text: value.text.trim(),
-          };
-        }),
-        distinctUntilChanged(
-          (previous, current) => previous.id === current.id && previous.text === current.text,
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((transcriptSource) => {
-        this.onDebouncedTextChange(transcriptSource);
-      });
+      .pipe(debounceTime(1000), takeUntilDestroyed(this.destroyRef))
+      .subscribe((source) => this.onDebouncedTextChange(source));
 
-    this.destroyRef.onDestroy(() => this.insightsSubscription?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.insightsSubscription?.unsubscribe();
+      this.suggestionSubscription?.unsubscribe();
+    });
   }
 
   private loadInsights(source: TranscriptSource, forceExtraction = false): void {
@@ -114,19 +138,73 @@ export class TranscriptReviewPage {
 
     this.insightsState.set({ status: 'loading' });
 
+    const snapshot = { ...source, text: source.text.trim(), revision: this.suggestionRevision() };
     const insights$ = forceExtraction
-      ? this.insightApi.processInsights(source.text, source.id)
-      : this.insightApi.loadOrExtract(source.id, source.text);
+      ? this.insightApi.processInsights(source.text, source.id, this.availableDeals())
+      : this.insightApi.loadOrExtract(source.id, source.text, this.availableDeals);
 
     this.insightsSubscription = insights$.subscribe({
-      next: (items) => this.insightsState.set({ status: 'success', items }),
+      next: (result) => {
+        this.insightsState.set({ status: 'success', items: result.items });
+        if (this.actionsEnabled() && this.isCurrentDraft(snapshot)) {
+          this.updateSuggestion(snapshot, result);
+        }
+      },
       error: (err: HttpErrorResponse) =>
         this.insightsState.set({ status: 'error', message: insightsErrorMessage(err) }),
     });
   }
 
-  private onTranscriptReady(transcriptSource: TranscriptSource): void {
-    this.loadInsights(transcriptSource);
+  private isCurrentDraft(source: ReviewSnapshot): boolean {
+    return (
+      this.transcriptId() === source.id &&
+      this.draftText()?.trim() === source.text &&
+      (!this.actionsEnabled() || source.revision === this.suggestionRevision())
+    );
+  }
+
+  private onDebouncedTextChange(source: ReviewSnapshot): void {
+    if (!this.isCurrentDraft(source)) return;
+    const previous = this.lastDebouncedSource;
+    this.lastDebouncedSource = source;
+    if (previous?.id === source.id && previous.text === source.text) {
+      // Returning to the last extracted text can need a fresh suggestion, without another save.
+      if (this.actionsEnabled() && previous.revision !== source.revision && source.text) {
+        this.requestSuggestion(source);
+      }
+      return;
+    }
+    this.loadInsights(source, true);
+  }
+
+  private invalidateSuggestion(): void {
+    this.suggestionRevision.update((revision) => revision + 1);
+    this.suggestionSubscription?.unsubscribe();
+    this.suggestion.set(null);
+  }
+
+  private updateSuggestion(source: ReviewSnapshot, result: InsightsResult): void {
+    this.suggestion.set(result.suggestedDeal ? { source, deal: result.suggestedDeal } : null);
+    if (!result.requestedSuggestion) this.requestSuggestion(source);
+  }
+
+  private requestSuggestion(source: ReviewSnapshot): void {
+    if (this.session.decisionFor(source.id)) return;
+    this.suggestionSubscription?.unsubscribe();
+    this.suggestionSubscription = this.reviewDeals$
+      .pipe(
+        take(1),
+        switchMap((list) => {
+          const candidates = list.status === 'loaded' ? toAvailableDeals(list.deals) : [];
+          return candidates.length && this.isCurrentDraft(source)
+            ? this.insightApi.suggestDeal(source.text, candidates)
+            : EMPTY;
+        }),
+        catchError(() => EMPTY),
+      )
+      .subscribe((deal) => {
+        if (deal && this.isCurrentDraft(source)) this.suggestion.set({ source, deal });
+      });
   }
 
   private readonly draft = linkedSignal<TranscriptSource | null, ReviewDraft | null>({
@@ -164,6 +242,34 @@ export class TranscriptReviewPage {
 
   readonly draftText = computed(() => this.draft()?.text ?? null);
   readonly transcriptId = computed(() => this.draft()?.id ?? null);
+  private readonly hasHubSpotActions = computed(
+    () => this.actionsEnabled() && this.transcriptId() !== null,
+  );
+  private readonly dealList = toSignal(
+    toObservable(this.hasHubSpotActions).pipe(
+      filter(Boolean),
+      take(1),
+      switchMap(() => this.reviewDeals$),
+    ),
+  );
+  private readonly availableDeals = computed(() => {
+    const list = this.dealList();
+    return this.hasHubSpotActions() && list?.status === 'loaded'
+      ? toAvailableDeals(list.deals)
+      : [];
+  });
+  protected readonly suggestedDeal = computed(() => {
+    const suggestion = this.suggestion();
+    return suggestion &&
+      this.isCurrentDraft(suggestion.source) &&
+      this.transcript()?.id === suggestion.source.id &&
+      this.availableDeals().some(({ id }) => id === suggestion.deal.dealId)
+      ? suggestion.deal
+      : null;
+  });
+  protected readonly dealApplicationDisabled = computed(
+    () => this.syncInProgress() || this.editorLocked() || !this.reviewActions(),
+  );
   readonly isDirty = computed(() => {
     const draft = this.draft();
     return draft !== null && draft.text !== draft.originalText;
@@ -182,6 +288,7 @@ export class TranscriptReviewPage {
   );
 
   protected onDiscarded(jobId: string): void {
+    this.invalidateSuggestion();
     this.draft.set(null);
     this.discardedId.set(jobId);
   }
@@ -194,14 +301,22 @@ export class TranscriptReviewPage {
     const currentDraft: ReviewDraft | null = this.draft();
     if (!currentDraft) return;
 
-    this.draft.update((draft) => (draft ? { ...draft, text } : null));
-
-    this.textChanges$.next({ id: currentDraft.id, text });
+    const normalizedText = text.trim();
+    if (this.actionsEnabled() && currentDraft.text.trim() !== normalizedText) {
+      this.invalidateSuggestion();
+    }
+    this.draft.set({ ...currentDraft, text });
+    this.textChanges$.next({
+      id: currentDraft.id,
+      text: normalizedText,
+      revision: this.actionsEnabled() ? this.suggestionRevision() : 0,
+    });
   }
 
-  private onDebouncedTextChange(transcriptSource: TranscriptSource): void {
-    // the text has changed and the saved insights are obsolete, it re-extracts (the backend resaves)
-    this.loadInsights(transcriptSource, true);
+  protected applySuggestedDeal(dealId: string): void {
+    if (!this.dealApplicationDisabled() && this.suggestedDeal()?.dealId === dealId) {
+      this.reviewActions()?.applySuggestedDeal(dealId);
+    }
   }
 
   protected onInsightsChange(items: Insight[]): void {

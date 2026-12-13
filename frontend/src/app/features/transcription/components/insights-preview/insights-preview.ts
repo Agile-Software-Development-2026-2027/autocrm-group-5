@@ -18,7 +18,7 @@ import {
   lucidePlus,
 } from '@ng-icons/lucide';
 
-import { Insight, InsightType } from '../../models/insight';
+import { Insight, InsightType, SuggestedDeal } from '../../models/insight';
 import { Button } from '../../../../shared/button/button';
 import { Spinner } from '../../../../shared/spinner/spinner';
 import { EditableInsight } from '../../../../shared/editable-insight/editable-insight';
@@ -43,6 +43,9 @@ export class InsightsPreview {
   readonly error: InputSignal<string | null> = input<string | null>(null);
   readonly insights: InputSignal<Insight[]> = input<Insight[]>([]);
   readonly insightsChange = output<Insight[]>();
+  readonly suggestedDeal = input<SuggestedDeal | null>(null);
+  readonly dealApplicationDisabled = input(false);
+  readonly applyDeal = output<string>();
 
   readonly canAddInsights: InputSignal<boolean> = input<boolean>(true);
   protected readonly addingType = signal<InsightType | null>(null);
@@ -86,6 +89,11 @@ export class InsightsPreview {
   protected readonly tasks = computed(() =>
     this.editableInsights().filter((i) => i.type === 'TASK'),
   );
+
+  protected applySuggestedDeal(): void {
+    const deal = this.suggestedDeal();
+    if (deal && !this.dealApplicationDisabled()) this.applyDeal.emit(deal.dealId);
+  }
 
   protected startAdd(type: InsightType): void {
     if (this.isAddDisabled()) return;

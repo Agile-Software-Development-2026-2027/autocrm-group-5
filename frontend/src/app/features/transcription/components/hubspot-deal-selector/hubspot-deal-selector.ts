@@ -1,13 +1,12 @@
 import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of } from 'rxjs';
-import { TranscriptApprovalApi } from '../../data-access/transcript-approval-api';
-import { HubSpotDeal } from '../../models/transcript-approval';
+import {
+  DealListResult,
+  REVIEW_DEALS,
+  loadDealList,
+} from '../../data-access/transcript-approval-api';
 
 type DealDestination = { readonly source: 'manual' | 'dropdown'; readonly code: string };
-type DealListState =
-  | { readonly status: 'loading' | 'error' }
-  | { readonly status: 'loaded'; readonly deals: readonly HubSpotDeal[] };
 
 @Component({
   selector: 'app-hubspot-deal-selector',
@@ -30,15 +29,23 @@ export class HubSpotDealSelector {
     const destination = this.destination();
     return destination.source === 'dropdown' ? destination.code : '';
   });
-  protected readonly dealList = toSignal(
-    inject(TranscriptApprovalApi)
-      .listDeals()
-      .pipe(
-        map((deals): DealListState => ({ status: 'loaded', deals })),
-        catchError(() => of<DealListState>({ status: 'error' })),
-      ),
-    { initialValue: { status: 'loading' } as const },
-  );
+  protected readonly dealList = toSignal<
+    DealListResult | { status: 'loading' },
+    { status: 'loading' }
+  >(inject(REVIEW_DEALS, { optional: true }) ?? loadDealList(), {
+    initialValue: { status: 'loading' },
+  });
+
+  applySuggestedDeal(dealId: string): void {
+    const list = this.dealList();
+    if (
+      !this.disabled() &&
+      list.status === 'loaded' &&
+      list.deals.some((deal) => deal.dealId === dealId)
+    ) {
+      this.onDealSelected(dealId);
+    }
+  }
 
   protected onDealSelected(dealId: string): void {
     this.destination.set({ source: 'dropdown', code: dealId });

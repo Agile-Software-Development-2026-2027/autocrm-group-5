@@ -134,4 +134,23 @@
       </div>
     </section>
   </div>
+  @if (suggestedDeal(); as deal) {
+    <section class="group suggested-deal" aria-labelledby="suggested-deal-heading">
+      <header class="group-header">
+        <h3 id="suggested-deal-heading">Deal suggerito</h3>
+        <app-button
+          text="Applica"
+          backgroundColor="var(--button-secondary-bg)"
+          textColor="var(--color-brand-dark)"
+          hoverBackgroundColor="var(--button-secondary-hover)"
+          borderColor="var(--color-line)"
+          focusColor="var(--button-primary-focus)"
+          size="small"
+          [disabled]="dealApplicationDisabled()"
+          (onClick)="applySuggestedDeal()"
+        />
+      </header>
+      <p>{{ deal.dealName }}</p>
+    </section>
+  }
 </section>
